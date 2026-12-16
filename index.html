@@ -51,6 +51,7 @@
   .kbd.one { grid-template-columns: 1fr; }
   .frame { border: 1px solid var(--line); border-radius: 20px; overflow: hidden; background: #0f1114; max-width: 380px; width: 100%; justify-self: center; }
   .frame iframe { width: 100%; height: 560px; border: 0; display: block; }
+  .shot { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: block; } .shot img { width: 100%; display: block; }
   .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 22px; counter-reset: s; }
   .steps div { counter-increment: s; }
   .steps div::before { content: counter(s); display: block; font-size: 40px; font-weight: 800; color: var(--warm); letter-spacing: -.03em; line-height: 1; margin-bottom: 8px; }
@@ -84,7 +85,7 @@
 <div class="wrap">
   <header>
     <div class="logo">Тигран Краев</div>
-    <nav><a href="#games">Игры</a><a href="#bots">Боты</a><a href="#how">Как работаю</a><a href="#contact">Связаться</a></nav>
+    <nav><a href="#games">Игры</a><a href="#bots">Боты</a><a href="#apps">Приложения</a><a href="#how">Как работаю</a><a href="#contact">Связаться</a></nav>
   </header>
 
   <div class="hero">
@@ -162,6 +163,27 @@
         <p style="color:var(--mute);font-size:15px">Справа настоящее приложение, а не картинка: вводи суммы.</p>
       </div>
       <div class="frame"><iframe src="tax-bot/webapp/index.html" title="Калькулятор" loading="lazy"></iframe></div>
+    </div>
+  </section>
+
+  <section id="apps">
+    <h2>Приложения</h2>
+    <p class="sub">Десктоп-программы для Windows и Linux: один файл, установка не нужна, данные остаются на компьютере.</p>
+    <div class="row">
+      <div>
+        <h3>CoachAI — дневник тренировок с ИИ-тренером</h3>
+        <p>Дневник, программа тренировок и питание в одном окне. Чат с тренером работает на локальной нейросети, без интернета и подписок.</p>
+        <ul>
+          <li><b>Программа по правилам, а не «от нейросети»:</b> сплит под число дней, учёт травм, зал или дом.</li>
+          <li><b>Питание:</b> BMR, TDEE, БЖУ, вода и прогноз до целевого веса.</li>
+          <li><b>Графики</b> веса, обхватов, сна и готовности к нагрузке по неделям.</li>
+          <li><b>ИИ-тренер</b> знает вашу программу; пожелание «убери жим» применяется кнопкой.</li>
+          <li><b>72 автотеста,</b> сборка под Windows и Linux через GitHub Actions.</li>
+        </ul>
+        <a class="btn fill" href="https://github.com/t1gran-kraev/CoachAI/releases/latest" target="_blank" rel="noopener">Скачать</a>
+        <a class="btn" href="https://github.com/t1gran-kraev/CoachAI" target="_blank" rel="noopener">Подробнее</a>
+      </div>
+      <a class="shot" href="https://github.com/t1gran-kraev/CoachAI" target="_blank" rel="noopener"><img src="assets/coachai.jpg" alt="Окно CoachAI: неделя тренировок" loading="lazy"></a>
     </div>
   </section>
 
