@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Налоги РК: самозанятый и ИП</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #0f1114);
+    --card: var(--tg-theme-secondary-bg-color, #181b20);
+    --text: var(--tg-theme-text-color, #eceef1);
+    --hint: var(--tg-theme-hint-color, #8a919c);
+    --accent: var(--tg-theme-button-color, #3d9bf0);
+    --accent-text: var(--tg-theme-button-text-color, #fff);
+    --warn: #e5a23a;
+    --bad: #e5604d;
+    --line: rgba(128, 138, 150, .22);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px 16px 32px; background: var(--bg); color: var(--text);
+    font: 16px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif;
+    max-width: 520px; margin-inline: auto;
+  }
+  h1 { font-size: 20px; margin: 4px 0 14px; letter-spacing: -.01em; }
+  .seg { display: flex; background: var(--card); border-radius: 12px; padding: 3px; margin-bottom: 10px; }
+  .seg button {
+    flex: 1; border: 0; background: transparent; color: var(--hint); padding: 9px 6px;
+    font: inherit; font-size: 14px; border-radius: 9px; cursor: pointer;
+  }
+  .seg button.on { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+  .seg.small button { font-size: 13px; padding: 6px; }
+  .card { background: var(--card); border-radius: 14px; padding: 14px; margin-top: 12px; }
+  label { display: block; font-size: 13px; color: var(--hint); margin: 10px 0 5px; }
+  label:first-child { margin-top: 0; }
+  input[type=text], select {
+    width: 100%; padding: 12px; font: inherit; font-size: 18px; color: var(--text);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 10px; outline: none;
+  }
+  select { font-size: 15px; }
+  input:focus, select:focus { border-color: var(--accent); }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--text); margin-top: 12px; }
+  .total { font-size: 30px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .total-label { font-size: 13px; color: var(--hint); }
+  .row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 15px; }
+  .row span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .row small { color: var(--hint); }
+  .rows { margin-top: 12px; }
+  .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 8px; }
+  .bar i { display: block; height: 100%; background: var(--accent); }
+  .note { font-size: 13px; color: var(--hint); margin-top: 8px; }
+  .alert { font-size: 14px; border-radius: 10px; padding: 10px 12px; margin-top: 12px; border: 1px solid var(--warn); color: var(--warn); }
+  .alert.bad { border-color: var(--bad); color: var(--bad); }
+  .hidden { display: none; }
+  footer { font-size: 12px; color: var(--hint); margin-top: 18px; line-height: 1.45; }
+</style>
+</head>
+<body>
+<h1>Сколько платить государству</h1>
+
+<div class="seg" id="regime">
+  <button data-v="self" class="on">Самозанятый</button>
+  <button data-v="ip">ИП на упрощёнке</button>
+</div>
+<div class="seg small" id="year">
+  <button data-v="2026" class="on">2026</button>
+  <button data-v="2027">2027 (проект)</button>
+</div>
+
+<div class="card">
+  <div id="in-self">
+    <label for="incSelf">Доход за месяц, ₸</label>
+    <input id="incSelf" type="text" inputmode="numeric" placeholder="например, 400 000">
+  </div>
+  <div id="in-ip" class="hidden">
+    <label for="incIp">Доход за полугодие, ₸</label>
+    <input id="incIp" type="text" inputmode="numeric" placeholder="например, 3 000 000">
+    <label for="region">Где зарегистрирован ИП</label>
+    <select id="region"></select>
+    <label for="declared">С какой суммы платишь взносы за себя, ₸ в месяц</label>
+    <input id="declared" type="text" inputmode="numeric">
+  </div>
+  <div id="mzpWrap" class="hidden">
+    <label for="mzp">МЗП в 2027 году</label>
+    <select id="mzp">
+      <option value="85000">85 000 ₸ — проект бюджета</option>
+      <option value="110000">110 000 ₸ — если примут повышение</option>
+    </select>
+  </div>
+  <label class="check"><input id="old" type="checkbox"> Родился до 1975 года (без ОПВР)</label>
+</div>
+
+<div class="card" id="out"></div>
+<div class="card" id="dl"></div>
+
+<footer>
+  Расчёт ориентировочный и не заменяет консультацию бухгалтера. Ставки сверены 15.11.2026.
+  Цифры на 2027 год взяты из проекта бюджета и могут измениться.
+  Ставку упрощёнки в своём районе проверь по решению маслихата.
+</footer>
+
+<script>
+/*CALC-START*/
+const PARAMS = {
+  2026: { mrp: 4325, mzp: 85000, opvr: 0.035 },
+  2027: { mrp: 4693, mzp: 85000, opvr: 0.045 },
+};
+const REGIONS = [
+  ["Алматы", 0.03], ["Астана", 0.03], ["Шымкент", 0.02], ["Актобе", 0.03], ["Павлодар", 0.03],
+  ["Петропавловск", 0.03], ["Уральск", 0.03], ["Караганда", 0.02], ["Атырау", 0.02],
+  ["Кызылорда", 0.02], ["Тараз", 0.02], ["Талдыкорган", 0.02], ["Туркестан", 0.02],
+  ["Усть-Каменогорск", 0.02], ["Семей", 0.02], ["Конаев", 0.02],
+];
+const r = (x) => Math.floor(x + 0.5);
+
+function selfEmployed(income, year, old) {
+  const p = PARAMS[year];
+  const part = r(income * 0.01);
+  const opvr = old ? 0 : part;
+  const limit = 300 * p.mrp;
+  return { opv: part, opvr, so: part, vosms: part, total: part * 3 + opvr, limit, over: income > limit };
+}
+
+function ipMonthly(declared, year, old, mzp) {
+  const p = PARAMS[year];
+  const m = mzp || p.mzp;
+  const vosms = r(0.05 * 1.4 * m);
+  if (declared <= 0) {
+    const so = r(0.05 * m);
+    return { opv: 0, opvr: 0, so, vosms, total: so + vosms };
+  }
+  const opv = r(0.10 * Math.min(declared, 50 * m));
+  const opvr = old ? 0 : r(p.opvr * Math.min(Math.max(declared, m), 50 * m));
+  const so = r(0.05 * Math.min(Math.max(declared, m), 7 * m));
+  return { opv, opvr, so, vosms, total: opv + opvr + so + vosms };
+}
+
+function ipHalfYear(income, rate, declared, year, old, mzp) {
+  const monthly = ipMonthly(declared, year, old, mzp);
+  const tax = r(income * rate);
+  const total = tax + monthly.total * 6;
+  return { tax, monthly, social6: monthly.total * 6, total, share: income > 0 ? total / income : 0,
+           yearLimit: 600000 * PARAMS[year].mrp };
+}
+
+function deadlines(today, regime) {
+  const out = [];
+  let y = today.getFullYear(), m = today.getMonth();
+  const day = new Date(y, m, today.getDate());
+  let d25 = new Date(y, m, 25);
+  if (d25 < day) d25 = new Date(y, m + 1, 25);
+  out.push([d25, "Соцплатежи за прошлый месяц"]);
+  if (regime === "ip") {
+    for (const yy of [y, y + 1]) {
+      for (const [mm, half] of [[1, "II полугодие"], [7, "I полугодие"]]) {
+        const decl = new Date(yy, mm, 15), pay = new Date(yy, mm, 25);
+        if (decl >= day) out.push([decl, "Сдать 910.00 за " + half]);
+        if (pay >= day) out.push([pay, "Уплатить налог по 910.00 за " + half]);
+      }
+    }
+  }
+  out.sort((a, b) => a[0] - b[0]);
+  return out.slice(0, 3);
+}
+/*CALC-END*/
+
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+
+const $ = (id) => document.getElementById(id);
+const money = (n) => Math.round(n).toLocaleString("ru-RU").replace(/ | /g, " ") + " ₸";
+const num = (el) => parseInt(el.value.replace(/\D/g, ""), 10) || 0;
+const state = { regime: "self", year: 2026 };
+
+REGIONS.forEach(([name, rate]) => {
+  const o = document.createElement("option");
+  o.value = rate; o.textContent = `${name} — ${rate * 100}%`;
+  $("region").appendChild(o);
+});
+[["Другой регион — базовая 4%", 0.04], ["Своя ставка — 2%", 0.02], ["Своя ставка — 3%", 0.03],
+ ["Своя ставка — 5%", 0.05], ["Своя ставка — 6%", 0.06]].forEach(([t, v]) => {
+  const o = document.createElement("option"); o.value = v; o.textContent = t; $("region").appendChild(o);
+});
+$("declared").value = "85 000";
+
+function seg(id, key, cast) {
+  $(id).querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    $(id).querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    state[key] = cast(b.dataset.v);
+    render();
+  }));
+}
+seg("regime", "regime", String);
+seg("year", "year", Number);
+
+["incSelf", "incIp", "declared"].forEach((id) => $(id).addEventListener("input", (e) => {
+  const d = e.target.value.replace(/\D/g, "").slice(0, 12);
+  e.target.value = d ? parseInt(d, 10).toLocaleString("ru-RU").replace(/ | /g, " ") : "";
+  render();
+}));
+["region", "mzp", "old"].forEach((id) => $(id).addEventListener("change", render));
+
+// Если в поле взносов стоит минимум (1 МЗП), держим его равным действующей МЗП
+function syncDeclared() {
+  const cur = num($("declared"));
+  const mzp = state.year === 2027 ? parseInt($("mzp").value, 10) : PARAMS[2026].mzp;
+  if (cur === 85000 || cur === 110000) $("declared").value = mzp.toLocaleString("ru-RU").replace(/ | /g, " ");
+}
+$("mzp").addEventListener("change", () => { syncDeclared(); render(); });
+$("year").addEventListener("click", () => { syncDeclared(); render(); });
+
+const row = (name, hint, val) =>
+  `<div class="row"><span>${name}${hint ? ` <small>${hint}</small>` : ""}</span><span>${money(val)}</span></div>`;
+
+function render() {
+  const isIp = state.regime === "ip";
+  $("in-self").classList.toggle("hidden", isIp);
+  $("in-ip").classList.toggle("hidden", !isIp);
+  $("mzpWrap").classList.toggle("hidden", !(isIp && state.year === 2027));
+  const old = $("old").checked;
+  let html = "";
+
+  if (!isIp) {
+    const inc = num($("incSelf"));
+    const x = selfEmployed(inc, state.year, old);
+    const pct = Math.min(100, (inc / x.limit) * 100);
+    html = `<div class="total-label">К оплате за месяц</div><div class="total">${money(x.total)}</div>
+      <div class="rows">
+        ${row("ОПВ", "1%", x.opv)}${row("ОПВР", old ? "не платишь" : "1%", x.opvr)}
+        ${row("Соцотчисления", "1%", x.so)}${row("ВОСМС", "1%", x.vosms)}
+        ${row("ИПН", "0%", 0)}
+      </div>
+      <div class="note">Лимит дохода в месяц: ${money(x.limit)}. Использовано ${pct.toFixed(0)}%.</div>
+      <div class="bar"><i style="width:${pct}%"></i></div>`;
+    if (x.over) html += `<div class="alert bad">Доход выше лимита 300 МРП. Режим самозанятого применять нельзя, нужно переходить на ИП.</div>`;
+    else if (pct >= 80) html += `<div class="alert">До лимита осталось ${money(x.limit - inc)}. Лимит считается по каждому месяцу отдельно.</div>`;
+    html += `<div class="note">Если работаешь через платформу (такси, доставка), эти 4% удерживает оператор.</div>`;
+  } else {
+    const inc = num($("incIp"));
+    const rate = parseFloat($("region").value);
+    const mzp = state.year === 2027 ? parseInt($("mzp").value, 10) : null;
+    const x = ipHalfYear(inc, rate, num($("declared")), state.year, old, mzp);
+    const m = x.monthly;
+    html = `<div class="total-label">Всего за полугодие</div><div class="total">${money(x.total)}</div>
+      <div class="note">${inc > 0 ? `Это ${(x.share * 100).toFixed(1)}% от дохода. Откладывай столько с каждого поступления.` : "Введи доход, чтобы увидеть долю."}</div>
+      <div class="rows">
+        ${row("Налог по 910.00", (rate * 100) + "% раз в полугодие", x.tax)}
+        ${row("Взносы за себя", "6 месяцев", x.social6)}
+      </div>
+      <div class="total-label" style="margin-top:14px">Каждый месяц до 25-го: ${money(m.total)}</div>
+      <div class="rows">
+        ${row("ОПВ", "10%", m.opv)}${row("ОПВР", old ? "не платишь" : (PARAMS[state.year].opvr * 100) + "%", m.opvr)}
+        ${row("Соцотчисления", "5%", m.so)}${row("ВОСМС", "фикс.", m.vosms)}
+      </div>`;
+    if (inc * 2 > x.yearLimit) html += `<div class="alert bad">При таком темпе доход за год превысит лимит упрощёнки ${money(x.yearLimit)}.</div>`;
+  }
+  if (state.year === 2027) html += `<div class="alert">2027 год посчитан по проекту бюджета. Закон ещё не принят.</div>`;
+  $("out").innerHTML = html;
+
+  const fmtD = (d) => d.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
+  $("dl").innerHTML = `<div class="total-label">Ближайшие сроки</div><div class="rows">` +
+    deadlines(new Date(), state.regime).map(([d, t]) =>
+      `<div class="row"><span>${t}</span><span>${fmtD(d)}</span></div>`).join("") + `</div>`;
+}
+render();
+</script>
+</body>
+</html>

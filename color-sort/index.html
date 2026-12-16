@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Color Sort</title>
+<!-- SDK Яндекс Игр. Вне Яндекса файл не найдётся, и игра запустится без рекламы. -->
+<script src="/sdk.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #0b0d20; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #fff;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none;
+    -webkit-tap-highlight-color: transparent; }
+  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #hud { position: fixed; left: 0; right: 0; top: 0; display: flex; align-items: center; padding: 0 10px; pointer-events: none; }
+  #hud > * { pointer-events: auto; }
+  .grp { flex: 1; display: flex; gap: 6px; } .grp.r { justify-content: flex-end; }
+  #scoreBox { text-align: center; line-height: 1; padding: 0 6px; }
+  #score { font-weight: 800; font-size: 32px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  #best { margin-top: 5px; font-size: 13px; font-weight: 600; color: #ffd43b; display: inline-flex; gap: 5px; align-items: center; }
+  .btn { position: relative; height: 42px; min-width: 42px; padding: 0 9px; border: 0; border-radius: 13px; cursor: pointer;
+    background: rgba(255,255,255,.1); color: #fff; font: inherit; font-weight: 700; font-size: 14px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-variant-numeric: tabular-nums; }
+  .btn:active { transform: scale(.94); } .btn.on { background: #f08c1a; }
+  .btn svg { width: 21px; height: 21px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .coin { display: inline-block; width: 16px; height: 16px; border-radius: 50%; flex: none; vertical-align: -2px;
+    background: radial-gradient(circle at 35% 30%, #fff3a6, #ffc928 55%, #e09b00); box-shadow: inset 0 0 0 2px rgba(150,95,0,.35); }
+  #dot { position: absolute; top: 5px; right: 5px; width: 10px; height: 10px; border-radius: 50%; background: #ff5d5d; display: none; }
+  #hint { position: fixed; left: 0; right: 0; bottom: 66px; text-align: center; font-size: 15px; font-weight: 600;
+    color: rgba(255,255,255,.8); pointer-events: none; transition: opacity .4s; padding: 0 16px; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; justify-content: center; padding: 10px; }
+  #bar .btn { flex: 1; max-width: 150px; font-size: 13px; padding: 0 4px; white-space: nowrap; }
+  #score { white-space: nowrap; }
+  #modal { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(8,10,26,.72); backdrop-filter: blur(3px); padding: 16px; }
+  #modal.hidden { display: none; }
+  .card { width: min(360px, 100%); max-height: 92%; overflow-y: auto; touch-action: pan-y; background: #1c2148; border-radius: 22px;
+    padding: 20px 18px; text-align: center; box-shadow: 0 18px 50px rgba(0,0,0,.5); box-sizing: border-box; }
+  .card h2 { margin: 0 0 6px; font-size: 22px; }
+  .card h3 { margin: 16px 0 8px; font-size: 14px; text-align: left; color: rgba(255,255,255,.6); font-weight: 700; }
+  .card p { margin: 6px 0 0; font-size: 14px; color: rgba(255,255,255,.72); line-height: 1.35; }
+  .big { font-size: 46px; font-weight: 800; margin: 8px 0 0; font-variant-numeric: tabular-nums; }
+  .rec { color: #ffd43b; font-weight: 700; font-size: 14px; min-height: 18px; margin-top: 4px; }
+  .earn { margin-top: 8px; font-size: 15px; font-weight: 700; color: #ffd43b; }
+  .act { display: block; width: 100%; margin-top: 10px; padding: 13px 12px; border: 0; border-radius: 14px;
+    font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; color: #fff; background: rgba(255,255,255,.1); }
+  .act.main { background: linear-gradient(180deg, #58d36d, #2fa84a); }
+  .act.ad { background: linear-gradient(180deg, #ffb649, #f08c1a); color: #2a1700; }
+  .act small { display: block; font-weight: 600; font-size: 12px; opacity: .8; margin-top: 2px; }
+  .act:active { transform: scale(.97); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .item { background: rgba(255,255,255,.06); border-radius: 14px; padding: 8px 4px 8px; border: 2px solid transparent; cursor: pointer; }
+  .item.sel { border-color: #58d36d; }
+  .item canvas, .item .sw { width: 64px; height: 64px; display: block; margin: 0 auto; border-radius: 12px; }
+  .item .nm { font-size: 12px; font-weight: 700; margin-top: 6px; }
+  .item .pr { font-size: 12px; font-weight: 800; margin-top: 4px; color: #ffd43b; min-height: 16px; }
+  .item .pr.own { color: rgba(255,255,255,.55); } .item .pr.no { opacity: .45; }
+  .task { text-align: left; background: rgba(255,255,255,.06); border-radius: 14px; padding: 10px 12px; margin-top: 8px; display: flex; gap: 10px; align-items: center; }
+  .task .tx { flex: 1; font-size: 14px; font-weight: 700; }
+  .task .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); margin-top: 6px; overflow: hidden; }
+  .task .bar i { display: block; height: 100%; background: #58d36d; }
+  .task .pg { font-size: 12px; color: rgba(255,255,255,.6); font-weight: 600; margin-top: 3px; }
+  .task button { border: 0; border-radius: 10px; padding: 9px 10px; font: inherit; font-weight: 800; font-size: 13px; cursor: pointer;
+    background: linear-gradient(180deg, #58d36d, #2fa84a); color: #fff; white-space: nowrap; }
+  .task .rw { font-size: 13px; font-weight: 800; color: #ffd43b; white-space: nowrap; }
+  .task.done .rw { color: rgba(255,255,255,.5); }
+  .bal { font-size: 16px; font-weight: 800; color: #ffd43b; margin-top: 2px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div class="grp">
+    <button class="btn" id="shop" aria-label="shop"><i class="coin"></i><span id="coinN">0</span></button>
+  </div>
+  <div id="scoreBox">
+    <div id="score">0</div>
+    <div id="best"></div>
+  </div>
+  <div class="grp r">
+    <button class="btn" id="tasks" aria-label="tasks"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg><i id="dot"></i></button>
+    <button class="btn" id="mute" aria-label="sound"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path id="waves" d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/></svg></button>
+  </div>
+</div>
+<div id="hint"></div>
+<div id="bar"><button class="btn" id="undo"></button><button class="btn" id="tube"></button><button class="btn" id="again"></button></div>
+<div id="modal" class="hidden"><div class="card" id="card"></div></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ===================== Тексты ===================== */
+const I18N = {
+  ru: { hint: 'Нажми на колбу, потом на другую. Собери кубики одного цвета вместе.', 
+    over: 'Ходов больше нет', 
+    again: 'Заново', 
+    watch: 'Смотреть рекламу', cancel: 'Не сейчас', 
+    earned: 'Награда', x2: 'Удвоить монеты', x2Sub: 'Посмотреть рекламу', shop: 'Магазин', cubes: 'Кубики', bg: 'Фон',
+    owned: 'Выбрать', selected: 'Выбрано', close: 'Закрыть', tasks: 'Задания на сегодня', claim: 'Забрать', done: 'Получено',
+    taskDone: 'Задание выполнено!', bonus: 'Ежедневный бонус', bonusP: 'День {d} подряд. Заходи каждый день: бонус растёт.',
+    take: 'Забрать', takeX2: 'Забрать вдвое больше', takeX2Sub: 'Посмотреть рекламу',
+    level: 'Уровень', moves: 'Ходы', undo: 'Отмена', tube: 'Колба', winT: 'Уровень пройден!', nextL: 'Дальше', restart: 'Начать уровень заново', skip: 'Пропустить уровень', skipSub: 'Посмотреть рекламу', tubeT: 'Дополнительная колба', tubeP: 'Пустая колба до конца уровня. Посмотри рекламу, чтобы получить её.', tubeSub: '+1 пустая колба', undoT: 'Отмена хода', undoP: 'Бесплатные отмены закончились. Посмотри рекламу и получи ещё три.', undoSub: '+3 отмены', m_levels: 'Пройти уровней: {n}', m_pours: 'Сделать ходов: {n}', m_tubes: 'Собрать колб: {n}', m_noundo: 'Пройти уровней без отмены: {n}',
+    sk_classic: 'Классика', sk_candy: 'Леденцы', sk_pixel: 'Пиксели', sk_gem: 'Кристаллы', sk_neon: 'Неон', sk_glass: 'Стекло',
+    th_night: 'Ночь', th_sunset: 'Закат', th_forest: 'Лес', th_ocean: 'Океан', th_coal: 'Уголь' },
+  en: { hint: 'Tap a tube, then another. Bring cubes of one colour together.', 
+    over: 'No moves left', 
+    again: 'Restart', 
+    watch: 'Watch ad', cancel: 'Not now', 
+    earned: 'Reward', x2: 'Double coins', x2Sub: 'Watch an ad', shop: 'Shop', cubes: 'Cubes', bg: 'Background',
+    owned: 'Select', selected: 'Selected', close: 'Close', tasks: "Today's tasks", claim: 'Claim', done: 'Claimed',
+    taskDone: 'Task complete!', bonus: 'Daily bonus', bonusP: 'Day {d} in a row. Come back daily: the bonus grows.',
+    take: 'Claim', takeX2: 'Claim double', takeX2Sub: 'Watch an ad',
+    level: 'Level', moves: 'Moves', undo: 'Undo', tube: 'Tube', winT: 'Level complete!', nextL: 'Next', restart: 'Restart the level', skip: 'Skip the level', skipSub: 'Watch an ad', tubeT: 'Extra tube', tubeP: 'An empty tube until the end of the level. Watch an ad to get it.', tubeSub: '+1 empty tube', undoT: 'Undo', undoP: 'You are out of free undos. Watch an ad to get three more.', undoSub: '+3 undos', m_levels: 'Complete levels: {n}', m_pours: 'Make moves: {n}', m_tubes: 'Complete tubes: {n}', m_noundo: 'Complete levels without undo: {n}',
+    sk_classic: 'Classic', sk_candy: 'Candy', sk_pixel: 'Pixel', sk_gem: 'Gems', sk_neon: 'Neon', sk_glass: 'Glass',
+    th_night: 'Night', th_sunset: 'Sunset', th_forest: 'Forest', th_ocean: 'Ocean', th_coal: 'Coal' },
+  tr: { hint: 'Bir tüpe, sonra diğerine dokun. Aynı renkteki küpleri bir araya getir.', 
+    over: 'Hamle kalmadı', 
+    again: 'Yeniden', 
+    watch: 'Reklam izle', cancel: 'Şimdi değil', 
+    earned: 'Ödül', x2: 'Altını ikiye katla', x2Sub: 'Reklam izle', shop: 'Mağaza', cubes: 'Küpler', bg: 'Arka plan',
+    owned: 'Seç', selected: 'Seçildi', close: 'Kapat', tasks: 'Bugünün görevleri', claim: 'Al', done: 'Alındı',
+    taskDone: 'Görev tamam!', bonus: 'Günlük bonus', bonusP: 'Üst üste {d}. gün. Her gün gel: bonus büyür.',
+    take: 'Al', takeX2: 'İki katını al', takeX2Sub: 'Reklam izle',
+    level: 'Seviye', moves: 'Hamle', undo: 'Geri al', tube: 'Tüp', winT: 'Seviye tamam!', nextL: 'Devam', restart: 'Seviyeyi yeniden başlat', skip: 'Seviyeyi geç', skipSub: 'Reklam izle', tubeT: 'Ek tüp', tubeP: 'Seviye sonuna kadar boş bir tüp. Almak için reklam izle.', tubeSub: '+1 boş tüp', undoT: 'Geri al', undoP: 'Ücretsiz geri alma bitti. Reklam izle, üç tane daha kazan.', undoSub: '+3 geri alma', m_levels: 'Seviye geç: {n}', m_pours: 'Hamle yap: {n}', m_tubes: 'Tüp tamamla: {n}', m_noundo: 'Geri almadan seviye geç: {n}',
+    sk_classic: 'Klasik', sk_candy: 'Şeker', sk_pixel: 'Piksel', sk_gem: 'Kristal', sk_neon: 'Neon', sk_glass: 'Cam',
+    th_night: 'Gece', th_sunset: 'Gün batımı', th_forest: 'Orman', th_ocean: 'Okyanus', th_coal: 'Kömür' },
+};
+let lang = 'en';
+const RU_LIKE = ['ru', 'be', 'kk', 'uk', 'uz'];
+const setLang = (l) => { l = (l || 'en').slice(0, 2).toLowerCase(); lang = I18N[l] ? l : (RU_LIKE.includes(l) ? 'ru' : 'en'); document.documentElement.lang = lang; };
+setLang(navigator.language);
+const t = (k, v) => { let s = I18N[lang][k] || k; if (v) for (const key in v) s = s.replace('{' + key + '}', v[key]); return s; };
+const COIN = '<i class="coin"></i>';
+
+/* ===================== Данные ===================== */
+const CAP = 4;                                   // сколько кубиков в колбе
+const PAL = ['#ff5d5d', '#ff9f43', '#fcc419', '#51cf66', '#33c9dc', '#5c7cfa', '#cc5de8', '#f06595', '#20c997', '#adb5bd'];
+const SKINS = [['classic', 0], ['candy', 150], ['pixel', 300], ['gem', 500], ['neon', 800], ['glass', 1200]];
+const THEMES = [
+  { id: 'night', price: 0, c: ['#252b5c', '#141835', '#0b0d20'] },
+  { id: 'sunset', price: 200, c: ['#7a3460', '#3a1c4a', '#160d24'] },
+  { id: 'forest', price: 200, c: ['#1f5a4a', '#12332f', '#07151a'] },
+  { id: 'ocean', price: 400, c: ['#15618c', '#0d3557', '#061826'] },
+  { id: 'coal', price: 600, c: ['#34343d', '#18181d', '#08080a'] },
+];
+const MISSIONS = { // цель и награда по трём уровням
+  levels: [[3, 5, 8], [40, 60, 90]], pours: [[60, 120, 200], [40, 60, 80]], tubes: [[10, 20, 30], [40, 60, 90]], noundo: [[2, 3, 5], [40, 70, 100]],
+};
+const MAXED = {};
+const BONUS = [20, 30, 40, 50, 60, 80, 120];
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+function seeded(str) { let h = 1779033703; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 3432918353), h = (h << 13) | (h >>> 19);
+  return () => { h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
+
+/* ---------- Уровни ----------
+   Уровень получается из собранного состояния обратными ходами, поэтому решение есть всегда.
+   Обратный ход: снять верхний кубик с колбы A (под ним тот же цвет или пусто) и положить на колбу B,
+   где сверху другой цвет или пусто. Прямой ход из B в A возвращает ровно этот кубик. */
+const colorsFor = (level) => Math.min(PAL.length, 3 + Math.floor((level - 1) / 4));
+function genLevel(level) {
+  const c = colorsFor(level), n = c + 2;
+  let best = null;
+  for (let a = 0; a < 40; a++) {
+    const rnd = seeded('lvl' + level + ':' + a);
+    const tubes = Array.from({ length: n }, (_, i) => (i < c ? Array(CAP).fill(i) : []));
+    const sol = []; let last = [-1, -1];
+    for (let s = 0, steps = 60 + c * 40; s < steps; s++) {
+      const A = Math.floor(rnd() * n), B = Math.floor(rnd() * n), ta = tubes[A], tb = tubes[B];
+      if (A === B || !ta.length || tb.length >= CAP || (A === last[1] && B === last[0])) continue;
+      const col = ta[ta.length - 1];
+      if (ta.length > 1 && ta[ta.length - 2] !== col) continue;
+      if (tb.length && tb[tb.length - 1] === col) continue;
+      tb.push(ta.pop()); sol.push([B, A]); last = [A, B];
+    }
+    let mix = 0; tubes.forEach((tb) => { for (let i = 1; i < tb.length; i++) if (tb[i] !== tb[i - 1]) mix++; });
+    if (!best || mix > best.mix) best = { tubes, sol: sol.reverse(), mix };
+    if (mix >= c * 2) break;
+  }
+  return best;
+}
+
+/* ===================== Состояние ===================== */
+const SAVE_KEY = 'colorsort_v1';
+let S, M, muted = false, sel = -1, uid = 0;
+const fresh = () => ({ level: 1, tubes: [], moves: 0, undos: 3, extra: false, usedUndo: false, won: false, tut: false, ts: 0, history: [] });
+const freshMeta = () => ({ coins: 0, skins: ['classic'], skin: 'classic', themes: ['night'], theme: 'night',
+  day: '', tasks: [], bonusDay: '', streak: 0, games: 0 });
+const wrap = (arr) => arr.map((tb) => tb.map((c) => ({ id: ++uid, c, x: null, y: null })));
+function loadLevel(level) {
+  S.level = level; S.tubes = wrap(genLevel(level).tubes); S.moves = 0; S.undos = 3; S.extra = false; S.usedUndo = false; S.won = false; S.history = []; sel = -1;
+}
+
+function ensureDay() {
+  const today = dayKey();
+  if (M.day === today) return;
+  M.day = today;
+  const rnd = seeded('s' + today), kinds = Object.keys(MISSIONS);
+  for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
+  M.tasks = kinds.slice(0, 3).map((k) => { const lv = Math.floor(rnd() * 3); return { k, goal: MISSIONS[k][0][lv], rw: MISSIONS[k][1][lv], prog: 0, claimed: false }; });
+}
+function track(k, v) {
+  ensureDay();
+  for (const m of M.tasks) {
+    if (m.k !== k || m.prog >= m.goal) continue;
+    m.prog = Math.min(m.goal, MAXED[k] ? Math.max(m.prog, v) : m.prog + v);
+    if (m.prog >= m.goal) { floatText(L.W / 2, L.hh + 40, t('taskDone'), '#51cf66', 0.9); Snd.tone(880, 0.18, 'triangle', 0.2, 0.15); }
+  }
+}
+const claimable = () => M.tasks.some((m) => m.prog >= m.goal && !m.claimed);
+const bonusReady = () => M.bonusDay !== dayKey();
+
+const topRun = (tb) => { let n = 0; for (let i = tb.length - 1; i >= 0 && tb[i].c === tb[tb.length - 1].c; i--) n++; return n; };
+const complete = (tb) => tb.length === CAP && topRun(tb) === CAP;
+const solved = () => S.tubes.every((tb) => !tb.length || complete(tb));
+function canMove(a, b) {
+  const ta = S.tubes[a], tb = S.tubes[b];
+  return a !== b && ta && tb && ta.length > 0 && tb.length < CAP && (!tb.length || tb[tb.length - 1].c === ta[ta.length - 1].c);
+}
+function useful(a, b) {                           // ход, который что-то меняет по сути
+  const ta = S.tubes[a], tb = S.tubes[b];
+  return canMove(a, b) && !complete(ta) && !(tb.length === 0 && topRun(ta) === ta.length);
+}
+const stuck = () => { for (let a = 0; a < S.tubes.length; a++) for (let b = 0; b < S.tubes.length; b++) if (useful(a, b)) return false; return true; };
+
+/* ===================== Эффекты ===================== */
+let now = 0;
+const parts = [], floats = [];
+function burst(x, y, color, k = 6) {
+  for (let i = 0; i < k; i++) {
+    const a = Math.random() * 6.283, v = 60 + Math.random() * 200;
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90, t: 0, life: 0.45 + Math.random() * 0.4, color, s: 3 + Math.random() * 5 });
+  }
+}
+const floatText = (x, y, text, color = '#fff', size = 1, coin = false) => floats.push({ x, y, text, color, size, coin, t: 0 });
+
+/* ===================== Звук ===================== */
+const Snd = {
+  ctx: null, gain: null, blocked: 0,
+  init() { if (this.ctx) return; try { const AC = window.AudioContext || window.webkitAudioContext; this.ctx = new AC(); this.gain = this.ctx.createGain(); this.gain.connect(this.ctx.destination); this.apply(); } catch (e) {} },
+  apply() { if (!this.ctx) return; const off = muted || this.blocked > 0 || document.hidden; this.gain.gain.value = off ? 0 : 0.5; if (off) this.ctx.suspend(); else this.ctx.resume(); },
+  block(on) { this.blocked = Math.max(0, this.blocked + (on ? 1 : -1)); this.apply(); },
+  tone(f, d = 0.1, type = 'sine', vol = 0.25, delay = 0, slide = 0) {
+    if (!this.ctx || muted || this.blocked || document.hidden) return;
+    const t0 = this.ctx.currentTime + delay, o = this.ctx.createOscillator(), gn = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t0); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t0 + d);
+    gn.gain.setValueAtTime(vol, t0); gn.gain.exponentialRampToValueAtTime(0.001, t0 + d);
+    o.connect(gn); gn.connect(this.gain); o.start(t0); o.stop(t0 + d + 0.02);
+  },
+  pick() { this.tone(520, 0.05, 'triangle', 0.12); },
+  drop() { this.tone(170, 0.1, 'triangle', 0.3, 0.08, -50); },
+  bad() { this.tone(140, 0.12, 'sawtooth', 0.08, 0, -50); },
+  coin() { this.tone(988, 0.08, 'square', 0.08); this.tone(1319, 0.14, 'square', 0.08, 0.07); },
+  merge(n) { const f = 330 * Math.pow(1.189, Math.min(n - 1, 10)); this.tone(f, 0.16, 'triangle', 0.24); this.tone(f * 1.5, 0.2, 'triangle', 0.16, 0.05); },
+  over() { [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.25, 'triangle', 0.2, i * 0.14)); },
+};
+document.addEventListener('visibilitychange', () => Snd.apply());
+window.addEventListener('blur', () => Snd.apply());
+window.addEventListener('focus', () => Snd.apply());
+
+/* ===================== Площадка (реклама, сохранения, язык) ===================== */
+const P = {
+  ysdk: null, player: null, cloudTimer: 0,
+  async init() {
+    if (!window.YaGames) return;
+    try {
+      this.ysdk = await window.YaGames.init();
+      const env = this.ysdk.environment; if (env && env.i18n && env.i18n.lang) setLang(env.i18n.lang);
+      try { this.player = await this.ysdk.getPlayer({ scopes: false }); } catch (e) {}
+      try { if (this.ysdk.on) { this.ysdk.on('game_api_pause', () => Snd.block(true)); this.ysdk.on('game_api_resume', () => Snd.block(false)); } } catch (e) {}
+    } catch (e) { this.ysdk = null; }
+  },
+  ready() { try { this.ysdk && this.ysdk.features.LoadingAPI && this.ysdk.features.LoadingAPI.ready(); } catch (e) {} },
+  gameplay(on) { try { const gp = this.ysdk && this.ysdk.features.GameplayAPI; if (gp) on ? gp.start() : gp.stop(); } catch (e) {} },
+  interstitial(done) {
+    if (!this.ysdk) return done();
+    let fin = false; const end = () => { if (fin) return; fin = true; Snd.block(false); done(); };
+    Snd.block(true);
+    try { this.ysdk.adv.showFullscreenAdv({ callbacks: { onClose: end, onError: end } }); } catch (e) { end(); }
+  },
+  rewarded(onReward, done) {
+    if (!this.ysdk) { onReward(); return done && done(); } // вне площадки награда выдаётся сразу
+    let ok = false, fin = false;
+    const end = () => { if (fin) return; fin = true; Snd.block(false); if (ok) onReward(); done && done(); };
+    Snd.block(true);
+    try { this.ysdk.adv.showRewardedVideo({ callbacks: { onRewarded: () => { ok = true; }, onClose: end, onError: end } }); } catch (e) { end(); }
+  },
+  async load() {
+    let local = null, cloud = null;
+    try { local = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
+    try { if (this.player) { const d = await this.player.getData(); cloud = d && d.save ? JSON.parse(d.save) : null; } } catch (e) {}
+    if (cloud && (!local || (cloud.ts || 0) > (local.ts || 0))) return cloud;
+    return local;
+  },
+  save() {
+    S.ts = Date.now();
+    const data = JSON.stringify({ ...S, tubes: S.tubes.map((tb) => tb.map((b) => b.c)), history: [], muted, meta: M });
+    try { localStorage.setItem(SAVE_KEY, data); } catch (e) {}
+    if (this.player && !this.cloudTimer) this.cloudTimer = setTimeout(() => {
+      this.cloudTimer = 0;
+      try { this.player.setData({ save: localStorage.getItem(SAVE_KEY) || data }, false); } catch (e) {}
+    }, 3000);
+  },
+};
+
+/* ===================== Разметка экрана ===================== */
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const $ = (id) => document.getElementById(id);
+const L = { cell: 40, W: 0, H: 0, hh: 64, pos: [] };
+function layout() {
+  const W = window.innerWidth, H = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const hh = Math.max(60, Math.min(84, H * 0.11)), n = Math.max(1, S ? S.tubes.length : 5), bar = 64;
+  L.W = W; L.H = H; L.hh = hh;
+  const areaH = H - hh - bar - 20, wide = W > H * 1.15;
+  const rows = n <= (wide ? 9 : 5) ? 1 : 2, per = Math.ceil(n / rows);
+  const cell = Math.floor(Math.min((W - 16) / (per * 1.5 + 0.3), areaH / (rows * (CAP + 2.1)), 76));
+  L.cell = cell;
+  const tw = cell * 1.5, rowH = cell * (CAP + 2.1), y0 = hh + 10 + Math.max(0, (areaH - rows * rowH) / 2);
+  L.pos = [];
+  for (let i = 0; i < n; i++) {
+    const r = Math.floor(i / per), inRow = r === rows - 1 ? n - per * (rows - 1) : per, k = i - r * per;
+    L.pos.push({ x: (W - inRow * tw) / 2 + k * tw + (tw - cell) / 2, y: y0 + r * rowH + cell * 1.5 });   // левый верх внутренней части колбы
+  }
+  const hud = $('hud'), hw = Math.min(W, 420);
+  hud.style.height = hh + 'px'; hud.style.left = hud.style.right = Math.max(0, (W - hw) / 2) + 'px';
+  $('score').style.fontSize = Math.round(Math.min(32, hh * 0.4, W * 0.062)) + 'px';
+}
+window.addEventListener('resize', layout);
+window.addEventListener('orientationchange', () => setTimeout(layout, 120));
+
+/* ===================== Отрисовка ===================== */
+function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function tri(c, ax, ay, bx, by, cx, cy, fill) { c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.lineTo(cx, cy); c.closePath(); c.fillStyle = fill; c.fill(); }
+function blockOn(c, skin, x, y, s, color, alpha = 1, scale = 1, text = '') {
+  const gap = s * 0.045, q = (s - gap * 2) * scale, ox = x + s / 2 - q / 2, oy = y + s / 2 - q / 2, r = q * 0.2;
+  c.globalAlpha = alpha;
+  if (skin === 'candy') {
+    c.fillStyle = color; rr(c, ox, oy, q, q, q * 0.42); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.14)'; rr(c, ox + q * 0.14, oy + q * 0.7, q * 0.72, q * 0.2, q * 0.1); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.5)'; c.beginPath(); c.ellipse(ox + q * 0.3, oy + q * 0.22, q * 0.16, q * 0.08, -0.6, 0, 6.283); c.fill();
+  } else if (skin === 'pixel') {
+    const b = q * 0.11;
+    c.fillStyle = color; c.fillRect(ox, oy, q, q);
+    c.fillStyle = 'rgba(255,255,255,.4)'; c.fillRect(ox, oy, q, b); c.fillRect(ox, oy, b, q);
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(ox, oy + q - b, q, b); c.fillRect(ox + q - b, oy, b, q);
+  } else if (skin === 'gem') {
+    const mx = ox + q / 2, my = oy + q / 2, in1 = q * 0.2;
+    c.fillStyle = color; c.fillRect(ox, oy, q, q);
+    tri(c, ox, oy, ox + q, oy, mx, my, 'rgba(255,255,255,.4)'); tri(c, ox, oy, ox, oy + q, mx, my, 'rgba(255,255,255,.14)');
+    tri(c, ox + q, oy, ox + q, oy + q, mx, my, 'rgba(0,0,0,.14)'); tri(c, ox, oy + q, ox + q, oy + q, mx, my, 'rgba(0,0,0,.32)');
+    c.fillStyle = color; c.fillRect(ox + in1, oy + in1, q - in1 * 2, q - in1 * 2);
+    c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(ox + in1, oy + in1, q - in1 * 2, q - in1 * 2);
+  } else if (skin === 'neon') {
+    c.fillStyle = 'rgba(6,8,22,.8)'; rr(c, ox, oy, q, q, r); c.fill();
+    c.globalAlpha = alpha * 0.22; c.fillStyle = color; rr(c, ox, oy, q, q, r); c.fill();
+    c.globalAlpha = alpha * 0.3; c.strokeStyle = color; c.lineWidth = q * 0.16; rr(c, ox + q * 0.08, oy + q * 0.08, q * 0.84, q * 0.84, r * 0.8); c.stroke();
+    c.globalAlpha = alpha; c.lineWidth = q * 0.07; rr(c, ox + q * 0.08, oy + q * 0.08, q * 0.84, q * 0.84, r * 0.8); c.stroke();
+  } else if (skin === 'glass') {
+    c.globalAlpha = alpha * 0.55; c.fillStyle = color; rr(c, ox, oy, q, q, r); c.fill();
+    c.globalAlpha = alpha; c.fillStyle = 'rgba(255,255,255,.2)'; rr(c, ox + q * 0.08, oy + q * 0.08, q * 0.84, q * 0.3, r * 0.7); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = q * 0.05; rr(c, ox + q * 0.025, oy + q * 0.025, q * 0.95, q * 0.95, r); c.stroke();
+  } else {
+    c.fillStyle = color; rr(c, ox, oy, q, q, r); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.25)'; rr(c, ox, oy, q, q * 0.5, r); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.18)'; rr(c, ox, oy + q * 0.62, q, q * 0.38, r); c.fill();
+    c.fillStyle = color; rr(c, ox + q * 0.1, oy + q * 0.1, q * 0.8, q * 0.8, r * 0.75); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.1)'; rr(c, ox + q * 0.1, oy + q * 0.1, q * 0.8, q * 0.4, r * 0.75); c.fill();
+  }
+  if (text) {
+    const fs = q * (text.length <= 2 ? 0.44 : text.length === 3 ? 0.36 : 0.29);
+    c.font = `800 ${fs}px -apple-system, "Segoe UI", Roboto, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineJoin = 'round'; c.lineWidth = fs * 0.2; c.strokeStyle = 'rgba(0,0,0,.4)'; c.strokeText(text, ox + q / 2, oy + q / 2 + fs * 0.04);
+    c.fillStyle = '#fff'; c.fillText(text, ox + q / 2, oy + q / 2 + fs * 0.04);
+  }
+  c.globalAlpha = 1;
+}
+const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+function applyTheme() {
+  const th = THEMES.find((x) => x.id === M.theme) || THEMES[0];
+  document.body.style.background = `radial-gradient(120% 90% at 50% 0%, ${th.c[0]} 0%, ${th.c[1]} 55%, ${th.c[2]} 100%)`;
+  document.documentElement.style.background = th.c[2];
+}
+function frame(ts) {
+  const dt = Math.min(0.05, (ts - now) / 1000 || 0); now = ts;
+  const c = L.cell, k = 1 - Math.exp(-dt * 18);
+  g.clearRect(0, 0, L.W, L.H);
+  S.tubes.forEach((tb, i) => {
+    const p = L.pos[i]; if (!p) return;
+    const x = p.x - c * 0.1, y = p.y - c * 0.25, w = c * 1.2, h = c * CAP + c * 0.37, r = c * 0.42, done = complete(tb);
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + h - r); g.arcTo(x, y + h, x + r, y + h, r); g.lineTo(x + w - r, y + h); g.arcTo(x + w, y + h, x + w, y + h - r, r); g.lineTo(x + w, y);
+    g.fillStyle = i === sel ? 'rgba(255,255,255,.13)' : 'rgba(255,255,255,.06)'; g.fill();
+    g.strokeStyle = done ? 'rgba(88,211,109,.9)' : i === sel ? 'rgba(255,255,255,.75)' : 'rgba(255,255,255,.3)'; g.lineWidth = Math.max(2, c * 0.05); g.lineCap = 'round'; g.stroke();
+  });
+  S.tubes.forEach((tb, i) => {
+    const p = L.pos[i]; if (!p) return;
+    const lift = i === sel ? topRun(tb) : 0;
+    tb.forEach((b, j) => {
+      const tx = p.x, ty = p.y + (CAP - 1 - j) * c - (j >= tb.length - lift ? c * 0.75 : 0);
+      if (b.x === null) { b.x = tx; b.y = ty; }
+      b.x += (tx - b.x) * k; b.y += (ty - b.y) * k;
+      blockOn(g, M.skin, b.x, b.y, c, PAL[b.c]);
+    });
+  });
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.t += dt; if (p.t > p.life) { parts.splice(i, 1); continue; }
+    p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    g.globalAlpha = 1 - p.t / p.life; g.fillStyle = p.color; rr(g, p.x - p.s / 2, p.y - p.s / 2, p.s, p.s, p.s * 0.3); g.fill();
+  }
+  g.globalAlpha = 1; g.textBaseline = 'middle';
+  for (let i = floats.length - 1; i >= 0; i--) {
+    const f = floats[i]; f.t += dt; if (f.t > 1.1) { floats.splice(i, 1); continue; }
+    const e = ease(f.t / 0.25), sz = Math.min(26 * f.size, L.W * 0.075) * (0.6 + 0.4 * e), y = f.y - f.t * 28;
+    g.globalAlpha = f.t < 0.75 ? 1 : Math.max(0, 1 - (f.t - 0.75) / 0.35);
+    g.font = `800 ${sz}px -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
+    const tw = g.measureText(f.text).width, cw = f.coin ? sz * 0.95 : 0;
+    const x0 = Math.max(6, Math.min(L.W - tw - cw - 6, f.x - (tw + cw) / 2));
+    g.textAlign = 'left'; g.lineWidth = sz * 0.16; g.strokeStyle = 'rgba(10,12,34,.85)'; g.lineJoin = 'round';
+    g.strokeText(f.text, x0, y); g.fillStyle = f.color; g.fillText(f.text, x0, y);
+    if (f.coin) { const cx = x0 + tw + sz * 0.5, rad = sz * 0.36;
+      g.fillStyle = 'rgba(10,12,34,.85)'; g.beginPath(); g.arc(cx, y, rad + sz * 0.07, 0, 6.283); g.fill();
+      g.fillStyle = '#ffc928'; g.beginPath(); g.arc(cx, y, rad, 0, 6.283); g.fill();
+      g.fillStyle = '#fff3a6'; g.beginPath(); g.arc(cx - rad * 0.25, y - rad * 0.25, rad * 0.4, 0, 6.283); g.fill(); }
+  }
+  g.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+
+/* ===================== Ход ===================== */
+function snapshot() { return S.tubes.map((tb) => tb.map((b) => b.c)); }
+function move(a, b) {                             // переложить верхние кубики одного цвета из a в b, сколько влезет
+  if (S.won || !canMove(a, b)) return false;
+  const ta = S.tubes[a], tb = S.tubes[b], before = complete(tb);
+  S.history.push(snapshot()); if (S.history.length > 60) S.history.shift();
+  let n = Math.min(topRun(ta), CAP - tb.length);
+  while (n-- > 0) tb.push(ta.pop());
+  S.moves++; sel = -1; track('pours', 1);
+  if (!S.tut) { S.tut = true; $('hint').style.opacity = 0; }
+  Snd.tone(260 + tb.length * 40, 0.09, 'triangle', 0.26);
+  if (!before && complete(tb)) {
+    const p = L.pos[b]; if (p) burst(p.x + L.cell / 2, p.y + L.cell * 2, PAL[tb[0].c], 14);
+    Snd.merge(8); track('tubes', 1);
+  }
+  hud();
+  if (solved()) { S.won = true; P.save(); setTimeout(showWin, 650); }
+  else { P.save(); if (stuck()) setTimeout(showStuck, 500); }
+  return true;
+}
+function tap(i) {
+  if (S.won || modalOpen || i < 0 || i >= S.tubes.length) return;
+  if (sel === i) { sel = -1; return; }
+  if (sel >= 0 && move(sel, i)) return;
+  if (sel >= 0 && S.tubes[i].length === 0) { Snd.bad(); return; }
+  if (S.tubes[i].length && !complete(S.tubes[i])) { sel = i; Snd.pick(); } else { sel = -1; if (S.tubes[i].length) Snd.bad(); }
+}
+function undo() {
+  if (!S.history.length || S.won) return false;
+  S.tubes = wrap(S.history.pop()); S.undos--; S.usedUndo = true; sel = -1; S.moves = Math.max(0, S.moves - 1);
+  Snd.pick(); hud(); P.save(); return true;
+}
+function addTube() { S.extra = true; S.tubes.push([]); layout(); S.tubes.forEach((tb) => tb.forEach((b) => { b.x = null; })); hud(); P.save(); }
+function hud() {
+  $('score').textContent = `${t('level')} ${S.level}`; $('best').textContent = `${t('moves')}: ${S.moves}`; $('coinN').textContent = M.coins;
+  $('undo').textContent = `↶ ${t('undo')} · ${S.undos > 0 ? S.undos : '+'}`; $('undo').style.opacity = S.history.length ? 1 : 0.45;
+  $('tube').textContent = `＋ ${t('tube')}`; $('tube').style.opacity = S.extra ? 0.35 : 1;
+  $('again').textContent = `↺ ${t('again')}`;
+  $('dot').style.display = claimable() || (bonusReady() && M.games > 0) ? 'block' : 'none';
+  $('waves').style.display = muted ? 'none' : ''; $('mute').style.opacity = muted ? 0.55 : 1;
+}
+
+/* ===================== Окна ===================== */
+let modalOpen = false;
+function openModal(html) { $('card').innerHTML = html; $('card').scrollTop = 0; $('modal').classList.remove('hidden'); modalOpen = true; sel = -1; P.gameplay(false); }
+function closeModal() { $('modal').classList.add('hidden'); modalOpen = false; if (S.won) setTimeout(showWin, 60); else P.gameplay(true); }
+const reward = () => 8 + colorsFor(S.level) * 2;
+function showWin() {
+  if (!S.won || modalOpen) return;
+  if (!S.paid) {                                  // награду за уровень выдаём один раз
+    S.paid = reward(); M.coins += S.paid; M.games++; Snd.coin();
+    track('levels', 1); if (!S.usedUndo) track('noundo', 1);
+    hud(); P.save();
+  }
+  openModal(`<h2>${t('winT')}</h2><p>${t('level')} ${S.level} · ${t('moves').toLowerCase()}: ${S.moves}</p><div class="big" style="color:#ffd43b">+${S.paid}</div>` +
+    `<div class="earn">${t('earned')}: ${S.paid} ${COIN}</div>` +
+    (S.doubled ? '' : `<button class="act ad" id="bX2">${t('x2')}: +${S.paid} ${COIN}<small>${t('x2Sub')}</small></button>`) +
+    `<button class="act main" id="bNext">${t('nextL')}</button>`);
+  const x2 = $('bX2');
+  if (x2) x2.onclick = () => P.rewarded(() => { M.coins += S.paid; S.paid *= 2; S.doubled = true; Snd.coin(); hud(); P.save(); }, () => { modalOpen = false; showWin(); });
+  $('bNext').onclick = () => P.interstitial(() => nextLevel(S.level + 1));
+}
+function nextLevel(level) {
+  const tut = S.tut; S = fresh(); S.tut = tut; loadLevel(level); layout(); hud(); P.save();
+  $('modal').classList.add('hidden'); modalOpen = false; P.gameplay(true);
+  if (bonusReady()) setTimeout(showBonus, 250);
+}
+function showStuck() {
+  if (S.won || modalOpen || !stuck()) return;
+  Snd.bad();
+  openModal(`<h2>${t('over')}</h2>` +
+    (S.history.length ? `<button class="act main" id="bUndo">${t('undoT')}</button>` : '') +
+    (S.extra ? '' : `<button class="act ad" id="bTube">${t('tubeT')}<small>${t('skipSub')}: ${t('tubeSub')}</small></button>`) +
+    `<button class="act" id="bRestart">${t('restart')}</button>` +
+    `<button class="act ad" id="bSkip">${t('skip')}<small>${t('skipSub')}</small></button>`);
+  if ($('bUndo')) $('bUndo').onclick = () => { closeModal(); askUndo(); };
+  if ($('bTube')) $('bTube').onclick = () => P.rewarded(addTube, closeModal);
+  $('bRestart').onclick = () => nextLevel(S.level);
+  $('bSkip').onclick = () => P.rewarded(() => nextLevel(S.level + 1), () => { if (modalOpen) closeModal(); });
+}
+function askUndo() {
+  if (!S.history.length || S.won) return;
+  if (S.undos > 0) return undo();
+  openModal(`<h2>${t('undoT')}</h2><p>${t('undoP')}</p><button class="act ad" id="bWatch">${t('watch')}<small>${t('undoSub')}</small></button><button class="act" id="bCancel">${t('cancel')}</button>`);
+  $('bWatch').onclick = () => P.rewarded(() => { S.undos = 3; hud(); P.save(); }, closeModal);
+  $('bCancel').onclick = closeModal;
+}
+$('undo').onclick = () => { if (modalOpen) return; Snd.init(); askUndo(); };
+$('tube').onclick = () => {
+  if (modalOpen || S.extra || S.won) return;
+  Snd.init();
+  openModal(`<h2>${t('tubeT')}</h2><p>${t('tubeP')}</p><button class="act ad" id="bWatch">${t('watch')}<small>${t('tubeSub')}</small></button><button class="act" id="bCancel">${t('cancel')}</button>`);
+  $('bWatch').onclick = () => P.rewarded(addTube, closeModal);
+  $('bCancel').onclick = closeModal;
+};
+$('again').onclick = () => { if (modalOpen || S.won || !S.moves) return; Snd.init(); nextLevel(S.level); };
+$('mute').onclick = () => { muted = !muted; Snd.init(); Snd.apply(); hud(); P.save(); };
+
+/* ---------- Магазин ---------- */
+function showShop() {
+  const item = (kind, id, price, inner) => {
+    const own = (kind === 'skin' ? M.skins : M.themes).includes(id), sel = (kind === 'skin' ? M.skin : M.theme) === id;
+    const pr = sel ? `<div class="pr own">${t('selected')}</div>` : own ? `<div class="pr own">${t('owned')}</div>` : `<div class="pr ${M.coins < price ? 'no' : ''}">${price} ${COIN}</div>`;
+    return `<div class="item ${sel ? 'sel' : ''}" data-kind="${kind}" data-id="${id}" data-price="${price}">${inner}<div class="nm">${t((kind === 'skin' ? 'sk_' : 'th_') + id)}</div>${pr}</div>`;
+  };
+  openModal(`<h2>${t('shop')}</h2><div class="bal">${M.coins} ${COIN}</div><h3>${t('cubes')}</h3><div class="grid">` +
+    SKINS.map(([id, price]) => item('skin', id, price, `<canvas width="128" height="128" data-skin="${id}"></canvas>`)).join('') +
+    `</div><h3>${t('bg')}</h3><div class="grid">` +
+    THEMES.map((th) => item('theme', th.id, th.price, `<div class="sw" style="background:radial-gradient(120% 90% at 50% 0%, ${th.c[0]}, ${th.c[1]} 55%, ${th.c[2]})"></div>`)).join('') +
+    `</div><button class="act" id="bClose">${t('close')}</button>`);
+  document.querySelectorAll('#card canvas').forEach((el) => {
+    const c = el.getContext('2d'), s = 52, o = 12, k = el.dataset.skin;
+    [[0, 0, 5], [1, 0, 1], [0, 1, 3], [1, 1, 0]].forEach(([x, y, i]) => blockOn(c, k, o + x * s, o + y * s, s, PAL[i]));
+  });
+  document.querySelectorAll('#card .item').forEach((el) => { el.onclick = () => {
+    const { kind, id } = el.dataset, price = +el.dataset.price, list = kind === 'skin' ? M.skins : M.themes;
+    if (!list.includes(id)) { if (M.coins < price) return Snd.bad(); M.coins -= price; list.push(id); Snd.coin(); } else Snd.pick();
+    if (kind === 'skin') M.skin = id; else { M.theme = id; applyTheme(); }
+    const top = $('card').scrollTop; hud(); P.save(); showShop(); $('card').scrollTop = top;
+  }; });
+  $('bClose').onclick = closeModal;
+}
+$('shop').onclick = () => { if (modalOpen) return; Snd.init(); showShop(); };
+
+/* ---------- Задания и бонус ---------- */
+function showTasks() {
+  ensureDay();
+  openModal(`<h2>${t('tasks')}</h2>` + M.tasks.map((m, i) => {
+    const done = m.prog >= m.goal;
+    const right = m.claimed ? `<span class="rw">${t('done')}</span>` : done ? `<button data-i="${i}">${t('claim')} +${m.rw}</button>` : `<span class="rw">+${m.rw} ${COIN}</span>`;
+    return `<div class="task ${m.claimed ? 'done' : ''}"><div class="tx">${t('m_' + m.k, { n: m.goal })}<div class="bar"><i style="width:${(m.prog / m.goal) * 100}%"></i></div><div class="pg">${m.prog} / ${m.goal}</div></div>${right}</div>`;
+  }).join('') + (bonusReady() ? `<button class="act main" id="bBonus">${t('bonus')}</button>` : '') + `<button class="act" id="bClose">${t('close')}</button>`);
+  document.querySelectorAll('#card .task button').forEach((b) => { b.onclick = () => {
+    const m = M.tasks[+b.dataset.i]; if (m.claimed) return; m.claimed = true; M.coins += m.rw; Snd.coin(); hud(); P.save(); showTasks();
+  }; });
+  if ($('bBonus')) $('bBonus').onclick = showBonus;
+  $('bClose').onclick = closeModal;
+}
+$('tasks').onclick = () => { if (modalOpen) return; Snd.init(); showTasks(); };
+function showBonus() {
+  if (!bonusReady() || (modalOpen && !$('bBonus'))) return;
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  const streak = M.bonusDay === dayKey(y) ? (M.streak % BONUS.length) + 1 : 1, amount = BONUS[streak - 1];
+  const give = (k) => { M.coins += amount * k; M.bonusDay = dayKey(); M.streak = streak; Snd.coin(); hud(); P.save(); };
+  openModal(`<h2>${t('bonus')}</h2><p>${t('bonusP', { d: streak })}</p><div class="big" style="color:#ffd43b">+${amount}</div>` +
+    `<button class="act ad" id="bB2">${t('takeX2')}: +${amount * 2} ${COIN}<small>${t('takeX2Sub')}</small></button><button class="act main" id="bB1">${t('take')} +${amount} ${COIN}</button>`);
+  $('bB1').onclick = () => { give(1); closeModal(); };
+  $('bB2').onclick = () => P.rewarded(() => give(2), () => { if (bonusReady()) return; closeModal(); });
+}
+
+/* ===================== Управление ===================== */
+function tubeAt(e) {
+  const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, c = L.cell;
+  return L.pos.findIndex((p) => x >= p.x - c * 0.25 && x <= p.x + c * 1.25 && y >= p.y - c * 1.4 && y <= p.y + c * (CAP + 0.5));
+}
+cv.addEventListener('pointerdown', (e) => { Snd.init(); Snd.apply(); const i = tubeAt(e); if (i >= 0) { e.preventDefault(); tap(i); } else sel = -1; });
+document.addEventListener('keydown', (e) => {
+  if (modalOpen) return;
+  if (/^[0-9]$/.test(e.key)) tap(e.key === '0' ? 9 : +e.key - 1);
+  else if (e.key === 'z' || e.key === 'Backspace') askUndo();
+});
+['contextmenu', 'selectstart', 'dragstart', 'gesturestart'].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault()));
+document.addEventListener('touchmove', (e) => { if (!(e.target.closest && e.target.closest('#card'))) e.preventDefault(); }, { passive: false });
+
+/* ===================== Запуск ===================== */
+async function boot() {
+  S = fresh(); M = freshMeta();
+  await P.init();
+  const sv = await P.load();
+  if (sv && Array.isArray(sv.tubes) && sv.tubes.length && sv.level >= 1) {
+    const { meta, muted: mu, ...game } = sv;
+    S = { ...fresh(), ...game, history: [] }; S.tubes = wrap(sv.tubes);
+    M = { ...freshMeta(), ...(meta || {}) }; muted = !!mu;
+    if (!SKINS.some((x) => x[0] === M.skin)) M.skin = 'classic';
+  } else loadLevel(1);
+  ensureDay(); applyTheme(); layout();
+  $('hint').textContent = t('hint'); $('hint').style.opacity = S.tut ? 0 : 1;
+  hud();
+  requestAnimationFrame((ts) => { now = ts; requestAnimationFrame(frame); });
+  P.ready();
+  if (S.won) setTimeout(showWin, 400);
+  else { P.gameplay(true); if (M.games > 0 && bonusReady()) setTimeout(showBonus, 500); }
+}
+// для автотеста
+window.__dbg = { get S() { return S; }, get M() { return M; }, L, tap, move, undo, canMove, solved, stuck, genLevel, colorsFor, nextLevel, hud, showShop, showTasks, blockOn, PAL };
+boot();
+})();
+</script>
+</body>
+</html>

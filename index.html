@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тигран Краев: Telegram-боты и браузерные игры</title>
+<meta name="description" content="Telegram-боты для записи клиентов, Mini App и браузерные игры под ключ. Примеры можно открыть и попробовать.">
+<style>
+  :root { --bg: #f4f1ea; --ink: #16181d; --mute: #6a6e78; --line: #dcd7cb; --card: #fffdf8; --accent: #1f5a4a; --accent-ink: #fff; --warm: #d9772b; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 "Segoe UI", -apple-system, Roboto, Arial, sans-serif; }
+  a { color: inherit; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 22px; }
+  header { padding: 22px 0; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .logo { font-weight: 800; letter-spacing: -.01em; }
+  nav { display: flex; gap: 20px; font-size: 15px; color: var(--mute); }
+  nav a { text-decoration: none; } nav a:hover { color: var(--ink); }
+  .hero { padding: 54px 0 46px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: clamp(34px, 6vw, 62px); line-height: 1.04; letter-spacing: -.03em; margin: 0 0 20px; max-width: 15ch; }
+  h1 em { font-style: normal; color: var(--accent); }
+  .lead { font-size: clamp(18px, 2.3vw, 21px); color: var(--mute); max-width: 56ch; margin: 0 0 28px; }
+  .btns { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn { display: inline-block; padding: 13px 20px; border-radius: 12px; text-decoration: none; font-weight: 700; font-size: 16px; border: 1.5px solid var(--ink); cursor: pointer; background: transparent; color: var(--ink); font-family: inherit; }
+  .btn.fill { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn:hover { transform: translateY(-1px); }
+  .facts { display: flex; gap: 34px; flex-wrap: wrap; margin-top: 40px; font-size: 15px; color: var(--mute); }
+  .facts b { display: block; font-size: 26px; color: var(--ink); letter-spacing: -.02em; }
+  section { padding: 56px 0; border-bottom: 1px solid var(--line); }
+  h2 { font-size: clamp(26px, 3.6vw, 36px); letter-spacing: -.02em; margin: 0 0 8px; }
+  .sub { color: var(--mute); margin: 0 0 30px; max-width: 60ch; }
+  .games { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px; }
+  .game { background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; }
+  .game img { width: 100%; aspect-ratio: 800 / 470; object-fit: cover; display: block; }
+  .game .in { padding: 18px 18px 20px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+  .game h3 { margin: 0; font-size: 21px; letter-spacing: -.01em; }
+  .game p { margin: 0; color: var(--mute); font-size: 15.5px; flex: 1; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12.5px; color: var(--mute); }
+  .tags span { border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; }
+  .row { display: grid; grid-template-columns: 1.05fr 1fr; gap: 34px; align-items: start; }
+  .row + .row { margin-top: 54px; padding-top: 54px; border-top: 1px dashed var(--line); }
+  .row h3 { font-size: 24px; margin: 0 0 10px; letter-spacing: -.01em; }
+  .row ul { margin: 12px 0 18px; padding-left: 20px; color: var(--mute); }
+  .row li { margin: 5px 0; } .row li b { color: var(--ink); font-weight: 600; }
+  .chat { background: #e6ebe4; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 8px; font-size: 14.5px; max-width: 380px; justify-self: center; width: 100%; }
+  .chat .cap { font-size: 12px; color: var(--mute); text-align: center; margin-bottom: 2px; }
+  .msg { background: #fff; border-radius: 14px 14px 14px 4px; padding: 9px 12px; max-width: 86%; box-shadow: 0 1px 1px rgba(0,0,0,.06); }
+  .msg.me { align-self: flex-end; background: #d7f0c8; border-radius: 14px 14px 4px 14px; }
+  .kbd { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; max-width: 86%; }
+  .kbd span { background: rgba(255,255,255,.75); border-radius: 8px; text-align: center; padding: 6px 0; font-size: 13px; color: #2a6fb0; font-weight: 600; }
+  .kbd.one { grid-template-columns: 1fr; }
+  .frame { border: 1px solid var(--line); border-radius: 20px; overflow: hidden; background: #0f1114; max-width: 380px; width: 100%; justify-self: center; }
+  .frame iframe { width: 100%; height: 560px; border: 0; display: block; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 22px; counter-reset: s; }
+  .steps div { counter-increment: s; }
+  .steps div::before { content: counter(s); display: block; font-size: 40px; font-weight: 800; color: var(--warm); letter-spacing: -.03em; line-height: 1; margin-bottom: 8px; }
+  .steps b { display: block; margin-bottom: 4px; } .steps span { color: var(--mute); font-size: 15.5px; }
+  .contact { text-align: center; padding: 70px 0; border-bottom: 0; }
+  .contact h2 { margin-bottom: 12px; } .contact .btns { justify-content: center; margin-top: 22px; }
+  footer { padding: 26px 0 40px; color: var(--mute); font-size: 14px; text-align: center; }
+  /* окно с игрой */
+  #play { position: fixed; inset: 0; background: rgba(12,14,20,.86); display: none; align-items: center; justify-content: center; padding: 14px; z-index: 10; }
+  #play.on { display: flex; }
+  #play .box { width: min(430px, 100%); height: min(820px, 100%); display: flex; flex-direction: column; gap: 10px; }
+  #play .bar { display: flex; justify-content: space-between; align-items: center; color: #fff; font-weight: 700; }
+  #play .bar a { color: #cfd3dc; font-weight: 500; font-size: 14px; margin-right: 14px; }
+  #play button { background: rgba(255,255,255,.14); color: #fff; border: 0; border-radius: 10px; padding: 8px 14px; font: inherit; font-weight: 700; cursor: pointer; }
+  #play iframe { flex: 1; border: 0; border-radius: 18px; background: #0b0d20; width: 100%; }
+  @media (max-width: 760px) { .row { grid-template-columns: 1fr; } nav { display: none; } section { padding: 44px 0; } }
+</style>
+</head>
+<body>
+<!--
+  НАСТРОЙКА. Замени три адреса на свои, больше ничего трогать не нужно.
+-->
+<script>
+  const LINKS = {
+    telegram: "https://t.me/T1granKraev",        // куда писать заказчику
+    kwork: "https://kwork.ru/user/ТВОЙ_ЛОГИН", // профиль на Kwork
+    github: "https://github.com/t1gran-kraev",   // GitHub
+  };
+</script>
+
+<div class="wrap">
+  <header>
+    <div class="logo">Тигран Краев</div>
+    <nav><a href="#games">Игры</a><a href="#bots">Боты</a><a href="#how">Как работаю</a><a href="#contact">Связаться</a></nav>
+  </header>
+
+  <div class="hero">
+    <h1>Telegram-боты и браузерные игры <em>под ключ</em></h1>
+    <p class="lead">Делаю ботов для записи клиентов, мини-приложения внутри Telegram и игры, которые открываются прямо в браузере. Всё ниже можно открыть и попробовать самому.</p>
+    <div class="btns"><a class="btn fill" data-link="telegram" href="#">Написать в Telegram</a><a class="btn" href="#games">Смотреть работы</a></div>
+    <div class="facts">
+      <div><b>4</b>игры, в которые можно сыграть сейчас</div>
+      <div><b>2</b>бота с исходным кодом и тестами</div>
+      <div><b>3</b>языка в играх: русский, английский, турецкий</div>
+    </div>
+  </div>
+
+  <section id="games">
+    <h2>Игры</h2>
+    <p class="sub">Каждая игра — один файл без движка: быстро грузится, работает на телефоне и компьютере. Внутри магазин стилей, задания на день и места под рекламу площадки.</p>
+    <div class="games">
+      <div class="game"><img src="assets/combo-cubes.jpg" alt="Комбо Кубы" loading="lazy"><div class="in">
+        <h3>Комбо Кубы</h3><p>Блок-пазл 8×8. Собираешь ряды, разгоняешь комбо, копишь монеты на новые стили кубиков.</p>
+        <div class="tags"><span>головоломка</span><span>canvas</span><span>SDK Яндекс Игр</span></div>
+        <button class="btn fill" data-game="combo-cubes" data-title="Комбо Кубы">Играть</button></div></div>
+      <div class="game"><img src="assets/merge-drop.jpg" alt="Числопад" loading="lazy"><div class="in">
+        <h3>Числопад</h3><p>Сбрасываешь блоки с числами в колонки, одинаковые сливаются цепочкой. Цель — собрать 2048 и дальше.</p>
+        <div class="tags"><span>головоломка</span><span>цепочки</span><span>сохранение партии</span></div>
+        <button class="btn fill" data-game="merge-drop" data-title="Числопад">Играть</button></div></div>
+      <div class="game"><img src="assets/tower-stack.jpg" alt="Башня" loading="lazy"><div class="in">
+        <h3>Башня</h3><p>Одно нажатие ставит блок на башню, лишнее обрезается. Партия на минуту, хочется ещё раз.</p>
+        <div class="tags"><span>аркада</span><span>одно касание</span><span>серии «Идеально!»</span></div>
+        <button class="btn fill" data-game="tower-stack" data-title="Башня">Играть</button></div></div>
+      <div class="game"><img src="assets/color-sort.jpg" alt="Кубики по колбам" loading="lazy"><div class="in">
+        <h3>Кубики по колбам</h3><p>Раскладываешь кубики по цветам. Уровни бесконечные, и каждый гарантированно проходим.</p>
+        <div class="tags"><span>уровни</span><span>генератор уровней</span><span>отмена хода</span></div>
+        <button class="btn fill" data-game="color-sort" data-title="Кубики по колбам">Играть</button></div></div>
+    </div>
+  </section>
+
+  <section id="bots">
+    <h2>Боты и мини-приложения</h2>
+    <p class="sub">Боты написаны на Python (aiogram 3) и работают без отдельного сервера. К каждому приложены тесты и инструкция по запуску.</p>
+
+    <div class="row">
+      <div>
+        <h3>Бот записи клиентов</h3>
+        <p>Для барбершопа, мастера, тренера или репетитора. Клиент записывается сам за минуту, владелец управляет всем из Telegram.</p>
+        <ul>
+          <li><b>Только свободное время:</b> учитываются длительность услуги, чужие записи и перерывы.</li>
+          <li><b>Напоминания</b> за сутки и за два часа, отмена одной кнопкой.</li>
+          <li><b>Панель администратора:</b> записи на день и неделю, услуги, часы работы, выходные.</li>
+          <li><b>Выгрузка</b> всех записей в файл для Excel.</li>
+          <li><b>25 автоматических проверок,</b> включая попытку двух клиентов занять одно время.</li>
+        </ul>
+        <a class="btn" data-link="telegram" href="#">Заказать такого бота</a>
+      </div>
+      <div class="chat" aria-label="Пример диалога с ботом">
+        <div class="cap">так выглядит запись у клиента</div>
+        <div class="msg">Здравствуйте! Здесь можно записаться на удобное время за минуту.</div>
+        <div class="kbd one"><span>📅 Записаться</span></div>
+        <div class="msg">Стрижка. Выберите день:</div>
+        <div class="kbd" style="grid-template-columns:1fr 1fr"><span>Сегодня, 16 ноября</span><span>Завтра, 17 ноября</span></div>
+        <div class="msg">Выберите время:</div>
+        <div class="kbd"><span>10:00</span><span>10:30</span><span>12:00</span><span>12:30</span><span>13:00</span><span>14:30</span><span>15:00</span><span>16:00</span></div>
+        <div class="msg">Вы записаны ✅<br>Завтра, 17 ноября, 12:00–13:00 · Стрижка<br>Напомню за сутки и за два часа.</div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <h3>Мини-приложение с расчётами</h3>
+        <p>Калькулятор налогов и взносов для самозанятых и ИП в Казахстане. Открывается прямо внутри Telegram и подстраивается под тему пользователя.</p>
+        <ul>
+          <li><b>Два режима и ставки по городам,</b> сценарии на следующий год.</li>
+          <li><b>Бот к нему:</b> учёт доходов, напоминания о сроках, оплата подписки звёздами Telegram.</li>
+          <li><b>Расчёты сверены:</b> страница и бот дают одинаковый результат на 193 контрольных примерах.</li>
+        </ul>
+        <p style="color:var(--mute);font-size:15px">Справа настоящее приложение, а не картинка: вводи суммы.</p>
+      </div>
+      <div class="frame"><iframe src="tax-bot/webapp/index.html" title="Калькулятор" loading="lazy"></iframe></div>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>Как работаю</h2>
+    <p class="sub">Без долгих созвонов. Сначала договариваемся, что именно должно получиться, потом я показываю рабочую версию.</p>
+    <div class="steps">
+      <div><b>Задача</b><span>Вы описываете словами, что нужно. Я задаю уточняющие вопросы и называю срок и цену.</span></div>
+      <div><b>Рабочая версия</b><span>Показываю то, что уже можно нажимать, а не макет. Правки вносим на живом.</span></div>
+      <div><b>Проверка</b><span>Пишу автоматические тесты на главное: расчёты, запись, оплату.</span></div>
+      <div><b>Передача</b><span>Отдаю исходный код, инструкцию по запуску и исправляю ошибки в течение 14 дней.</span></div>
+    </div>
+  </section>
+
+  <section class="contact" id="contact">
+    <h2>Есть задача?</h2>
+    <p class="sub" style="margin:0 auto">Напишите, что нужно сделать. Отвечу, возьмусь ли, за сколько и когда будет готово.</p>
+    <div class="btns"><a class="btn fill" data-link="telegram" href="#">Telegram</a><a class="btn" data-link="kwork" href="#">Kwork</a><a class="btn" data-link="github" href="#">GitHub</a></div>
+  </section>
+  <footer>Алматы · работаю удалённо<br>© 2026 Тигран Краев. Все права защищены. Код и игры можно смотреть, копировать и использовать — нельзя.</footer>
+</div>
+
+<div id="play"><div class="box">
+  <div class="bar"><span id="playTitle"></span><span><a id="playOpen" target="_blank" rel="noopener" href="#">в новой вкладке</a><button id="playClose">Закрыть</button></span></div>
+  <iframe id="playFrame" title="Игра" allow="autoplay"></iframe>
+</div></div>
+
+<script>
+  document.querySelectorAll('[data-link]').forEach((a) => { if (LINKS[a.dataset.link].includes('ТВОЙ_')) return a.remove(); a.href = LINKS[a.dataset.link]; a.target = '_blank'; a.rel = 'noopener'; });
+  const play = document.getElementById('play'), frame = document.getElementById('playFrame');
+  document.querySelectorAll('[data-game]').forEach((b) => b.addEventListener('click', () => {
+    const src = b.dataset.game + '/index.html';
+    document.getElementById('playTitle').textContent = b.dataset.title;
+    document.getElementById('playOpen').href = src;
+    frame.src = src; play.classList.add('on');
+  }));
+  const close = () => { play.classList.remove('on'); frame.src = 'about:blank'; };
+  document.getElementById('playClose').addEventListener('click', close);
+  play.addEventListener('click', (e) => { if (e.target === play) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+</script>
+</body>
+</html>

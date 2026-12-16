@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Tower Stack</title>
+<!-- SDK Яндекс Игр. Вне Яндекса файл не найдётся, и игра запустится без рекламы. -->
+<script src="/sdk.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #0b0d20; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #fff;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none;
+    -webkit-tap-highlight-color: transparent; }
+  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #hud { position: fixed; left: 0; right: 0; top: 0; display: flex; align-items: center; padding: 0 10px; pointer-events: none; }
+  #hud > * { pointer-events: auto; }
+  .grp { flex: 1; display: flex; gap: 6px; } .grp.r { justify-content: flex-end; }
+  #scoreBox { text-align: center; line-height: 1; padding: 0 6px; }
+  #score { font-weight: 800; font-size: 32px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  #best { margin-top: 5px; font-size: 13px; font-weight: 600; color: #ffd43b; display: inline-flex; gap: 5px; align-items: center; }
+  .btn { position: relative; height: 42px; min-width: 42px; padding: 0 9px; border: 0; border-radius: 13px; cursor: pointer;
+    background: rgba(255,255,255,.1); color: #fff; font: inherit; font-weight: 700; font-size: 14px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-variant-numeric: tabular-nums; }
+  .btn:active { transform: scale(.94); } .btn.on { background: #f08c1a; }
+  .btn svg { width: 21px; height: 21px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .coin { display: inline-block; width: 16px; height: 16px; border-radius: 50%; flex: none; vertical-align: -2px;
+    background: radial-gradient(circle at 35% 30%, #fff3a6, #ffc928 55%, #e09b00); box-shadow: inset 0 0 0 2px rgba(150,95,0,.35); }
+  #dot { position: absolute; top: 5px; right: 5px; width: 10px; height: 10px; border-radius: 50%; background: #ff5d5d; display: none; }
+  #hint { position: fixed; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 15px; font-weight: 600;
+    color: rgba(255,255,255,.8); pointer-events: none; transition: opacity .4s; padding: 0 16px; }
+  #modal { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(8,10,26,.72); backdrop-filter: blur(3px); padding: 16px; }
+  #modal.hidden { display: none; }
+  .card { width: min(360px, 100%); max-height: 92%; overflow-y: auto; touch-action: pan-y; background: #1c2148; border-radius: 22px;
+    padding: 20px 18px; text-align: center; box-shadow: 0 18px 50px rgba(0,0,0,.5); box-sizing: border-box; }
+  .card h2 { margin: 0 0 6px; font-size: 22px; }
+  .card h3 { margin: 16px 0 8px; font-size: 14px; text-align: left; color: rgba(255,255,255,.6); font-weight: 700; }
+  .card p { margin: 6px 0 0; font-size: 14px; color: rgba(255,255,255,.72); line-height: 1.35; }
+  .big { font-size: 46px; font-weight: 800; margin: 8px 0 0; font-variant-numeric: tabular-nums; }
+  .rec { color: #ffd43b; font-weight: 700; font-size: 14px; min-height: 18px; margin-top: 4px; }
+  .earn { margin-top: 8px; font-size: 15px; font-weight: 700; color: #ffd43b; }
+  .act { display: block; width: 100%; margin-top: 10px; padding: 13px 12px; border: 0; border-radius: 14px;
+    font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; color: #fff; background: rgba(255,255,255,.1); }
+  .act.main { background: linear-gradient(180deg, #58d36d, #2fa84a); }
+  .act.ad { background: linear-gradient(180deg, #ffb649, #f08c1a); color: #2a1700; }
+  .act small { display: block; font-weight: 600; font-size: 12px; opacity: .8; margin-top: 2px; }
+  .act:active { transform: scale(.97); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .item { background: rgba(255,255,255,.06); border-radius: 14px; padding: 8px 4px 8px; border: 2px solid transparent; cursor: pointer; }
+  .item.sel { border-color: #58d36d; }
+  .item canvas, .item .sw { width: 64px; height: 64px; display: block; margin: 0 auto; border-radius: 12px; }
+  .item .nm { font-size: 12px; font-weight: 700; margin-top: 6px; }
+  .item .pr { font-size: 12px; font-weight: 800; margin-top: 4px; color: #ffd43b; min-height: 16px; }
+  .item .pr.own { color: rgba(255,255,255,.55); } .item .pr.no { opacity: .45; }
+  .task { text-align: left; background: rgba(255,255,255,.06); border-radius: 14px; padding: 10px 12px; margin-top: 8px; display: flex; gap: 10px; align-items: center; }
+  .task .tx { flex: 1; font-size: 14px; font-weight: 700; }
+  .task .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); margin-top: 6px; overflow: hidden; }
+  .task .bar i { display: block; height: 100%; background: #58d36d; }
+  .task .pg { font-size: 12px; color: rgba(255,255,255,.6); font-weight: 600; margin-top: 3px; }
+  .task button { border: 0; border-radius: 10px; padding: 9px 10px; font: inherit; font-weight: 800; font-size: 13px; cursor: pointer;
+    background: linear-gradient(180deg, #58d36d, #2fa84a); color: #fff; white-space: nowrap; }
+  .task .rw { font-size: 13px; font-weight: 800; color: #ffd43b; white-space: nowrap; }
+  .task.done .rw { color: rgba(255,255,255,.5); }
+  .bal { font-size: 16px; font-weight: 800; color: #ffd43b; margin-top: 2px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div class="grp">
+    <button class="btn" id="shop" aria-label="shop"><i class="coin"></i><span id="coinN">0</span></button>
+  </div>
+  <div id="scoreBox">
+    <div id="score">0</div>
+    <div id="best"><svg width="14" height="14" viewBox="0 0 24 24" fill="#ffd43b"><path d="M3 18h18l1.5-10-5.5 4L12 5l-5 7-5.5-4z"/></svg><span id="bestN">0</span></div>
+  </div>
+  <div class="grp r">
+    <button class="btn" id="tasks" aria-label="tasks"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg><i id="dot"></i></button>
+    <button class="btn" id="mute" aria-label="sound"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path id="waves" d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/></svg></button>
+  </div>
+</div>
+<div id="hint"></div>
+<div id="modal" class="hidden"><div class="card" id="card"></div></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ===================== Тексты ===================== */
+const I18N = {
+  ru: { hint: 'Нажми, когда блок окажется над башней', 
+    over: 'Мимо!', score: 'Высота башни', record: 'Новый рекорд!', revive: 'Продолжить', reviveSub: 'Посмотреть рекламу: блок снова широкий',
+    again: 'Играть заново', 
+    
+    earned: 'Монеты за партию', x2: 'Удвоить монеты', x2Sub: 'Посмотреть рекламу', shop: 'Магазин', cubes: 'Кубики', bg: 'Фон',
+    owned: 'Выбрать', selected: 'Выбрано', close: 'Закрыть', tasks: 'Задания на сегодня', claim: 'Забрать', done: 'Получено',
+    taskDone: 'Задание выполнено!', bonus: 'Ежедневный бонус', bonusP: 'День {d} подряд. Заходи каждый день: бонус растёт.',
+    take: 'Забрать', takeX2: 'Забрать вдвое больше', takeX2Sub: 'Посмотреть рекламу',
+    perfect: 'Идеально!', m_perfects: 'Поставить идеально: {n}', m_height: 'Построить башню высотой {n}', m_streak: 'Серия идеальных подряд: {n}', m_games: 'Сыграть партий: {n}', m_blocks: 'Поставить блоков: {n}',
+    sk_classic: 'Классика', sk_candy: 'Леденцы', sk_pixel: 'Пиксели', sk_gem: 'Кристаллы', sk_neon: 'Неон', sk_glass: 'Стекло',
+    th_night: 'Ночь', th_sunset: 'Закат', th_forest: 'Лес', th_ocean: 'Океан', th_coal: 'Уголь' },
+  en: { hint: 'Tap when the block is over the tower', 
+    over: 'Missed!', score: 'Tower height', record: 'New record!', revive: 'Continue', reviveSub: 'Watch an ad: the block is wide again',
+    again: 'Play again', 
+    
+    earned: 'Coins this round', x2: 'Double coins', x2Sub: 'Watch an ad', shop: 'Shop', cubes: 'Cubes', bg: 'Background',
+    owned: 'Select', selected: 'Selected', close: 'Close', tasks: "Today's tasks", claim: 'Claim', done: 'Claimed',
+    taskDone: 'Task complete!', bonus: 'Daily bonus', bonusP: 'Day {d} in a row. Come back daily: the bonus grows.',
+    take: 'Claim', takeX2: 'Claim double', takeX2Sub: 'Watch an ad',
+    perfect: 'Perfect!', m_perfects: 'Perfect drops: {n}', m_height: 'Build a tower {n} high', m_streak: 'Perfect drops in a row: {n}', m_games: 'Play rounds: {n}', m_blocks: 'Place blocks: {n}',
+    sk_classic: 'Classic', sk_candy: 'Candy', sk_pixel: 'Pixel', sk_gem: 'Gems', sk_neon: 'Neon', sk_glass: 'Glass',
+    th_night: 'Night', th_sunset: 'Sunset', th_forest: 'Forest', th_ocean: 'Ocean', th_coal: 'Coal' },
+  tr: { hint: 'Blok kulenin üstüne gelince dokun', 
+    over: 'Iskaladın!', score: 'Kule yüksekliği', record: 'Yeni rekor!', revive: 'Devam et', reviveSub: 'Reklam izle: blok yeniden genişler',
+    again: 'Yeniden oyna', 
+    
+    earned: 'Bu turdaki altın', x2: 'Altını ikiye katla', x2Sub: 'Reklam izle', shop: 'Mağaza', cubes: 'Küpler', bg: 'Arka plan',
+    owned: 'Seç', selected: 'Seçildi', close: 'Kapat', tasks: 'Bugünün görevleri', claim: 'Al', done: 'Alındı',
+    taskDone: 'Görev tamam!', bonus: 'Günlük bonus', bonusP: 'Üst üste {d}. gün. Her gün gel: bonus büyür.',
+    take: 'Al', takeX2: 'İki katını al', takeX2Sub: 'Reklam izle',
+    perfect: 'Mükemmel!', m_perfects: 'Mükemmel yerleştir: {n}', m_height: '{n} yüksekliğinde kule yap', m_streak: 'Üst üste mükemmel: {n}', m_games: 'Tur oyna: {n}', m_blocks: 'Blok yerleştir: {n}',
+    sk_classic: 'Klasik', sk_candy: 'Şeker', sk_pixel: 'Piksel', sk_gem: 'Kristal', sk_neon: 'Neon', sk_glass: 'Cam',
+    th_night: 'Gece', th_sunset: 'Gün batımı', th_forest: 'Orman', th_ocean: 'Okyanus', th_coal: 'Kömür' },
+};
+let lang = 'en';
+const RU_LIKE = ['ru', 'be', 'kk', 'uk', 'uz'];
+const setLang = (l) => { l = (l || 'en').slice(0, 2).toLowerCase(); lang = I18N[l] ? l : (RU_LIKE.includes(l) ? 'ru' : 'en'); document.documentElement.lang = lang; };
+setLang(navigator.language);
+const t = (k, v) => { let s = I18N[lang][k] || k; if (v) for (const key in v) s = s.replace('{' + key + '}', v[key]); return s; };
+const COIN = '<i class="coin"></i>';
+
+/* ===================== Данные ===================== */
+const WORLD = 10, BH = 0.92, W0 = 4.2;   // ширина мира, высота и стартовая ширина блока (в условных единицах)
+const hue = (i) => `hsl(${(205 + i * 11) % 360}, 72%, 58%)`;
+const SKINS = [['classic', 0], ['candy', 150], ['pixel', 300], ['gem', 500], ['neon', 800], ['glass', 1200]];
+const THEMES = [
+  { id: 'night', price: 0, c: ['#252b5c', '#141835', '#0b0d20'] },
+  { id: 'sunset', price: 200, c: ['#7a3460', '#3a1c4a', '#160d24'] },
+  { id: 'forest', price: 200, c: ['#1f5a4a', '#12332f', '#07151a'] },
+  { id: 'ocean', price: 400, c: ['#15618c', '#0d3557', '#061826'] },
+  { id: 'coal', price: 600, c: ['#34343d', '#18181d', '#08080a'] },
+];
+const MISSIONS = { // цель и награда по трём уровням
+  perfects: [[15, 30, 50], [40, 60, 90]], height: [[15, 25, 40], [40, 70, 100]], streak: [[3, 5, 7], [40, 60, 90]],
+  games: [[5, 10, 15], [30, 40, 60]], blocks: [[80, 150, 250], [40, 60, 80]],
+};
+const MAXED = { height: 1, streak: 1 };
+const BONUS = [20, 30, 40, 50, 60, 80, 120];
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+function seeded(str) { let h = 1779033703; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 3432918353), h = (h << 13) | (h >>> 19);
+  return () => { h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
+
+/* ===================== Состояние ===================== */
+const SAVE_KEY = 'towerstack_v1';
+let S, M, muted = false, camY = 0;
+const fresh = (best = 0) => ({ stack: [{ x: (WORLD - W0) / 2, w: W0, c: 0 }], cur: null, level: 0, score: 0, best,
+  streak: 0, revived: false, over: false, tut: false, ts: 0, run: 0, doubled: false, counted: false });
+const freshMeta = () => ({ coins: 0, skins: ['classic'], skin: 'classic', themes: ['night'], theme: 'night',
+  day: '', tasks: [], bonusDay: '', streak: 0, games: 0 });
+
+function ensureDay() {
+  const today = dayKey();
+  if (M.day === today) return;
+  M.day = today;
+  const rnd = seeded('t' + today), kinds = Object.keys(MISSIONS);
+  for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
+  M.tasks = kinds.slice(0, 3).map((k) => { const lv = Math.floor(rnd() * 3); return { k, goal: MISSIONS[k][0][lv], rw: MISSIONS[k][1][lv], prog: 0, claimed: false }; });
+}
+function track(k, v) {
+  ensureDay();
+  for (const m of M.tasks) {
+    if (m.k !== k || m.prog >= m.goal) continue;
+    m.prog = Math.min(m.goal, MAXED[k] ? Math.max(m.prog, v) : m.prog + v);
+    if (m.prog >= m.goal) { floatText(L.W / 2, L.H * 0.3, t('taskDone'), '#51cf66', 0.9); Snd.tone(880, 0.18, 'triangle', 0.2, 0.15); }
+  }
+}
+const claimable = () => M.tasks.some((m) => m.prog >= m.goal && !m.claimed);
+const bonusReady = () => M.bonusDay !== dayKey();
+
+/* ===================== Эффекты ===================== */
+let now = 0;
+const debris = [], rings = [], parts = [], floats = [];
+function burst(x, y, color, k = 6) {
+  for (let i = 0; i < k; i++) {
+    const a = Math.random() * 6.283, v = 60 + Math.random() * 200;
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90, t: 0, life: 0.45 + Math.random() * 0.4, color, s: 3 + Math.random() * 5 });
+  }
+}
+const floatText = (x, y, text, color = '#fff', size = 1, coin = false) => floats.push({ x, y, text, color, size, coin, t: 0 });
+
+/* ===================== Звук ===================== */
+const Snd = {
+  ctx: null, gain: null, blocked: 0,
+  init() { if (this.ctx) return; try { const AC = window.AudioContext || window.webkitAudioContext; this.ctx = new AC(); this.gain = this.ctx.createGain(); this.gain.connect(this.ctx.destination); this.apply(); } catch (e) {} },
+  apply() { if (!this.ctx) return; const off = muted || this.blocked > 0 || document.hidden; this.gain.gain.value = off ? 0 : 0.5; if (off) this.ctx.suspend(); else this.ctx.resume(); },
+  block(on) { this.blocked = Math.max(0, this.blocked + (on ? 1 : -1)); this.apply(); },
+  tone(f, d = 0.1, type = 'sine', vol = 0.25, delay = 0, slide = 0) {
+    if (!this.ctx || muted || this.blocked || document.hidden) return;
+    const t0 = this.ctx.currentTime + delay, o = this.ctx.createOscillator(), gn = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t0); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t0 + d);
+    gn.gain.setValueAtTime(vol, t0); gn.gain.exponentialRampToValueAtTime(0.001, t0 + d);
+    o.connect(gn); gn.connect(this.gain); o.start(t0); o.stop(t0 + d + 0.02);
+  },
+  pick() { this.tone(520, 0.05, 'triangle', 0.12); },
+  drop() { this.tone(170, 0.1, 'triangle', 0.3, 0.08, -50); },
+  bad() { this.tone(140, 0.12, 'sawtooth', 0.08, 0, -50); },
+  coin() { this.tone(988, 0.08, 'square', 0.08); this.tone(1319, 0.14, 'square', 0.08, 0.07); },
+  merge(n) { const f = 330 * Math.pow(1.189, Math.min(n - 1, 10)); this.tone(f, 0.16, 'triangle', 0.24); this.tone(f * 1.5, 0.2, 'triangle', 0.16, 0.05); },
+  over() { [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.25, 'triangle', 0.2, i * 0.14)); },
+};
+document.addEventListener('visibilitychange', () => Snd.apply());
+window.addEventListener('blur', () => Snd.apply());
+window.addEventListener('focus', () => Snd.apply());
+
+/* ===================== Площадка (реклама, сохранения, язык) ===================== */
+const P = {
+  ysdk: null, player: null, cloudTimer: 0,
+  async init() {
+    if (!window.YaGames) return;
+    try {
+      this.ysdk = await window.YaGames.init();
+      const env = this.ysdk.environment; if (env && env.i18n && env.i18n.lang) setLang(env.i18n.lang);
+      try { this.player = await this.ysdk.getPlayer({ scopes: false }); } catch (e) {}
+      try { if (this.ysdk.on) { this.ysdk.on('game_api_pause', () => Snd.block(true)); this.ysdk.on('game_api_resume', () => Snd.block(false)); } } catch (e) {}
+    } catch (e) { this.ysdk = null; }
+  },
+  ready() { try { this.ysdk && this.ysdk.features.LoadingAPI && this.ysdk.features.LoadingAPI.ready(); } catch (e) {} },
+  gameplay(on) { try { const gp = this.ysdk && this.ysdk.features.GameplayAPI; if (gp) on ? gp.start() : gp.stop(); } catch (e) {} },
+  interstitial(done) {
+    if (!this.ysdk) return done();
+    let fin = false; const end = () => { if (fin) return; fin = true; Snd.block(false); done(); };
+    Snd.block(true);
+    try { this.ysdk.adv.showFullscreenAdv({ callbacks: { onClose: end, onError: end } }); } catch (e) { end(); }
+  },
+  rewarded(onReward, done) {
+    if (!this.ysdk) { onReward(); return done && done(); } // вне площадки награда выдаётся сразу
+    let ok = false, fin = false;
+    const end = () => { if (fin) return; fin = true; Snd.block(false); if (ok) onReward(); done && done(); };
+    Snd.block(true);
+    try { this.ysdk.adv.showRewardedVideo({ callbacks: { onRewarded: () => { ok = true; }, onClose: end, onError: end } }); } catch (e) { end(); }
+  },
+  async load() {
+    let local = null, cloud = null;
+    try { local = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
+    try { if (this.player) { const d = await this.player.getData(); cloud = d && d.save ? JSON.parse(d.save) : null; } } catch (e) {}
+    if (cloud && (!local || (cloud.ts || 0) > (local.ts || 0))) return cloud;
+    return local;
+  },
+  save() {
+    S.ts = Date.now();
+    const data = JSON.stringify({ best: S.best, tut: S.tut, ts: S.ts, muted, meta: M });
+    try { localStorage.setItem(SAVE_KEY, data); } catch (e) {}
+    if (this.player && !this.cloudTimer) this.cloudTimer = setTimeout(() => {
+      this.cloudTimer = 0;
+      try { this.player.setData({ save: localStorage.getItem(SAVE_KEY) || data }, false); } catch (e) {}
+    }, 3000);
+  },
+};
+
+/* ===================== Разметка экрана ===================== */
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const $ = (id) => document.getElementById(id);
+const L = { U: 30, ox: 0, base: 0, W: 0, H: 0, hh: 64 };
+function layout() {
+  const W = window.innerWidth, H = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const hh = Math.max(60, Math.min(84, H * 0.11));
+  L.W = W; L.H = H; L.hh = hh;
+  L.U = Math.min(W * 0.96, H * 0.62) / WORLD;          // пикселей в одной единице мира
+  L.ox = (W - WORLD * L.U) / 2;
+  L.base = H - Math.max(70, H * 0.17);                 // низ первого блока
+  const hud = $('hud'), hw = Math.min(W, Math.max(WORLD * L.U + 20, 350));
+  hud.style.height = hh + 'px'; hud.style.left = hud.style.right = Math.max(0, (W - hw) / 2) + 'px';
+  $('score').style.fontSize = Math.round(Math.min(40, hh * 0.5, W * 0.09)) + 'px';
+}
+window.addEventListener('resize', layout);
+window.addEventListener('orientationchange', () => setTimeout(layout, 120));
+const X = (x) => L.ox + x * L.U;                        // мир -> экран
+const Y = (level) => L.base - (level + 1) * BH * L.U + camY * L.U;   // верх блока на уровне level
+
+/* ===================== Отрисовка ===================== */
+function rr(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function slab(c, skin, x, y, w, h, color, alpha = 1) {   // прямоугольный блок в одном из шести стилей
+  if (w <= 0) return;
+  const p = Math.min(1.5, h * 0.05); x += 0.5; w -= 1; y += p; h -= p * 2; const r = h * 0.22;
+  if (w <= 0) return;
+  c.globalAlpha = alpha;
+  if (skin === 'candy') {
+    c.fillStyle = color; rr(c, x, y, w, h, h * 0.48); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.14)'; rr(c, x + h * 0.3, y + h * 0.66, Math.max(0, w - h * 0.6), h * 0.2, h * 0.1); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.5)'; rr(c, x + h * 0.32, y + h * 0.16, Math.max(0, Math.min(w - h * 0.64, w * 0.4)), h * 0.16, h * 0.08); c.fill();
+  } else if (skin === 'pixel') {
+    const b = Math.min(h * 0.14, w / 2);
+    c.fillStyle = color; c.fillRect(x, y, w, h);
+    c.fillStyle = 'rgba(255,255,255,.4)'; c.fillRect(x, y, w, b); c.fillRect(x, y, b, h);
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x, y + h - b, w, b); c.fillRect(x + w - b, y, b, h);
+  } else if (skin === 'gem') {
+    const k = Math.min(h * 0.32, w * 0.5);
+    c.fillStyle = color; c.fillRect(x, y, w, h);
+    const poly = (pts, f) => { c.beginPath(); pts.forEach(([a, b2], i) => (i ? c.lineTo(a, b2) : c.moveTo(a, b2))); c.closePath(); c.fillStyle = f; c.fill(); };
+    poly([[x, y], [x + w, y], [x + w - k, y + k], [x + k, y + k]], 'rgba(255,255,255,.4)');
+    poly([[x, y + h], [x + w, y + h], [x + w - k, y + h - k], [x + k, y + h - k]], 'rgba(0,0,0,.32)');
+    poly([[x, y], [x + k, y + k], [x + k, y + h - k], [x, y + h]], 'rgba(255,255,255,.14)');
+    poly([[x + w, y], [x + w - k, y + k], [x + w - k, y + h - k], [x + w, y + h]], 'rgba(0,0,0,.14)');
+  } else if (skin === 'neon') {
+    c.fillStyle = 'rgba(6,8,22,.8)'; rr(c, x, y, w, h, r); c.fill();
+    c.globalAlpha = alpha * 0.22; c.fillStyle = color; rr(c, x, y, w, h, r); c.fill();
+    const q = Math.min(h * 0.1, w * 0.2); c.strokeStyle = color;
+    c.globalAlpha = alpha * 0.3; c.lineWidth = h * 0.2; rr(c, x + q, y + q, Math.max(1, w - q * 2), h - q * 2, r); c.stroke();
+    c.globalAlpha = alpha; c.lineWidth = h * 0.08; rr(c, x + q, y + q, Math.max(1, w - q * 2), h - q * 2, r); c.stroke();
+  } else if (skin === 'glass') {
+    c.globalAlpha = alpha * 0.55; c.fillStyle = color; rr(c, x, y, w, h, r); c.fill();
+    c.globalAlpha = alpha; c.fillStyle = 'rgba(255,255,255,.2)'; rr(c, x + h * 0.1, y + h * 0.1, Math.max(0, w - h * 0.2), h * 0.3, r * 0.7); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = h * 0.06; rr(c, x + 1, y + 1, Math.max(1, w - 2), h - 2, r); c.stroke();
+  } else {
+    c.fillStyle = color; rr(c, x, y, w, h, r); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.25)'; rr(c, x, y, w, h * 0.5, r); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.2)'; rr(c, x, y + h * 0.64, w, h * 0.36, r); c.fill();
+  }
+  c.globalAlpha = 1;
+}
+const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+function applyTheme() {
+  const th = THEMES.find((x) => x.id === M.theme) || THEMES[0];
+  document.body.style.background = `radial-gradient(120% 90% at 50% 0%, ${th.c[0]} 0%, ${th.c[1]} 55%, ${th.c[2]} 100%)`;
+  document.documentElement.style.background = th.c[2];
+}
+function frame(ts) {
+  const dt = Math.min(0.05, (ts - now) / 1000 || 0); now = ts;
+  const U = L.U, bh = BH * U;
+  g.clearRect(0, 0, L.W, L.H);
+  camY += (Math.max(0, S.level - 5) * BH - camY) * (1 - Math.exp(-dt * 6));
+  // блок ездит туда-сюда, пока игра идёт и нет окна
+  const c = S.cur;
+  if (c && !S.over && !modalOpen) {
+    c.x += c.dir * c.v * dt;
+    const lo = -c.w * 0.65, hi = WORLD - c.w * 0.35;
+    if (c.x < lo) { c.x = lo; c.dir = 1; } else if (c.x > hi) { c.x = hi; c.dir = -1; }
+  }
+  // земля и башня
+  const gy = Y(-1);
+  if (gy < L.H) { g.fillStyle = 'rgba(0,0,0,.28)'; rr(g, X(0.6), gy, (WORLD - 1.2) * U, Math.max(8, L.H - gy + 20), 14); g.fill(); }
+  const first = Math.max(0, Math.floor(camY / BH) - 2);
+  for (let i = first; i < S.stack.length; i++) { const b = S.stack[i], y = Y(i); if (y > L.H + bh) continue; slab(g, M.skin, X(b.x), y, b.w * U, bh, hue(b.c)); }
+  if (c && !S.over) {
+    const top = S.stack[S.stack.length - 1];
+    g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(X(top.x), Y(S.level + 1), top.w * U, bh);   // подсказка, куда целиться
+    slab(g, M.skin, X(c.x), Y(S.level + 1), c.w * U, bh, hue(S.level + 1));
+  }
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const r = rings[i]; r.t += dt; const k = r.t / 0.45; if (k >= 1) { rings.splice(i, 1); continue; }
+    g.globalAlpha = 1 - k; g.strokeStyle = '#fff'; g.lineWidth = 3; const e = ease(k) * U * 0.5;
+    rr(g, X(r.x) - e, Y(r.level) - e, r.w * U + e * 2, bh + e * 2, 8); g.stroke();
+  }
+  g.globalAlpha = 1;
+  for (let i = debris.length - 1; i >= 0; i--) {
+    const d = debris[i]; d.t += dt; d.vy += 1500 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.rot += d.vr * dt;
+    if (d.y > L.H + 200) { debris.splice(i, 1); continue; }
+    g.save(); g.translate(d.x + d.w / 2, d.y + d.h / 2); g.rotate(d.rot); slab(g, M.skin, -d.w / 2, -d.h / 2, d.w, d.h, d.color, 0.9); g.restore();
+  }
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.t += dt; if (p.t > p.life) { parts.splice(i, 1); continue; }
+    p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    g.globalAlpha = 1 - p.t / p.life; g.fillStyle = p.color; rr(g, p.x - p.s / 2, p.y - p.s / 2, p.s, p.s, p.s * 0.3); g.fill();
+  }
+  g.globalAlpha = 1; g.textBaseline = 'middle';
+  for (let i = floats.length - 1; i >= 0; i--) {
+    const f = floats[i]; f.t += dt; if (f.t > 1.1) { floats.splice(i, 1); continue; }
+    const e = ease(f.t / 0.25), sz = Math.min(U * 0.75 * f.size, L.W * 0.085) * (0.6 + 0.4 * e), y = f.y - f.t * U;
+    g.globalAlpha = f.t < 0.75 ? 1 : Math.max(0, 1 - (f.t - 0.75) / 0.35);
+    g.font = `800 ${sz}px -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
+    const tw = g.measureText(f.text).width, cw = f.coin ? sz * 0.95 : 0;
+    const x0 = Math.max(6, Math.min(L.W - tw - cw - 6, f.x - (tw + cw) / 2));
+    g.textAlign = 'left'; g.lineWidth = sz * 0.16; g.strokeStyle = 'rgba(10,12,34,.85)'; g.lineJoin = 'round';
+    g.strokeText(f.text, x0, y); g.fillStyle = f.color; g.fillText(f.text, x0, y);
+    if (f.coin) { const cx = x0 + tw + sz * 0.5, rad = sz * 0.36;
+      g.fillStyle = 'rgba(10,12,34,.85)'; g.beginPath(); g.arc(cx, y, rad + sz * 0.07, 0, 6.283); g.fill();
+      g.fillStyle = '#ffc928'; g.beginPath(); g.arc(cx, y, rad, 0, 6.283); g.fill();
+      g.fillStyle = '#fff3a6'; g.beginPath(); g.arc(cx - rad * 0.25, y - rad * 0.25, rad * 0.4, 0, 6.283); g.fill(); }
+  }
+  g.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+
+/* ===================== Ход ===================== */
+function addCoins(n) { M.coins += n; S.run += n; }
+function spawnCur() {
+  const top = S.stack[S.stack.length - 1], dir = S.level % 2 ? -1 : 1;
+  S.cur = { x: dir > 0 ? -top.w * 0.65 : WORLD - top.w * 0.35, w: top.w, dir, v: Math.min(13, 5 + S.level * 0.13) };
+}
+function fall(x, w, level, push) { // обрезанный кусок улетает вниз
+  debris.push({ x: X(x), y: Y(level), w: w * L.U, h: BH * L.U, color: hue(level), vx: push * 90, vy: -60, rot: 0, vr: push * 2.2, t: 0 });
+}
+function place() {
+  if (S.over || !S.cur || modalOpen) return;
+  const top = S.stack[S.stack.length - 1], c = S.cur, lvl = S.level + 1;
+  let x = c.x, w = c.w;
+  const off = x - top.x, perfect = Math.abs(off) <= Math.max(0.13, top.w * 0.05);
+  if (!S.tut) { S.tut = true; $('hint').style.opacity = 0; }
+  if (perfect) {
+    x = top.x; S.streak++;
+    if (S.streak >= 3 && w < W0) { const grow = Math.min(0.3, W0 - w); w += grow; x = Math.max(0, Math.min(WORLD - w, x - grow / 2)); }
+  } else {
+    const left = Math.max(x, top.x), right = Math.min(x + w, top.x + top.w);
+    if (right - left < 0.08) {           // совсем мимо
+      fall(x, w, lvl, off > 0 ? 1 : -1); S.cur = null; S.over = true;
+      Snd.tone(110, 0.3, 'sawtooth', 0.12, 0, -50); finishRun(); return;
+    }
+    if (off > 0) fall(right, x + w - right, lvl, 1); else fall(x, left - x, lvl, -1);
+    x = left; w = right - left; S.streak = 0;
+  }
+  S.level = lvl; S.stack.push({ x, w, c: lvl });
+  const cx = X(x + w / 2), cy = Y(lvl);
+  let gain = 1, coins = 0;
+  if (perfect) {
+    gain += Math.min(S.streak, 5); coins = S.streak >= 3 ? 2 : 1;
+    rings.push({ x, w, level: lvl, t: 0 }); burst(cx, cy + BH * L.U / 2, '#fff', 5);
+    floatText(cx, cy - L.U * 0.5, S.streak > 1 ? `${t('perfect')} ×${S.streak}` : t('perfect'), '#ffd43b', 1);
+    Snd.tone(523 * Math.pow(1.122, Math.min(S.streak - 1, 9)), 0.16, 'triangle', 0.24); Snd.tone(1046 * Math.pow(1.122, Math.min(S.streak - 1, 9)), 0.2, 'triangle', 0.12, 0.05);
+    track('perfects', 1); track('streak', S.streak);
+  } else Snd.tone(180, 0.09, 'triangle', 0.28, 0, -50);
+  if (lvl % 10 === 0) coins += 2;
+  if (coins) { addCoins(coins); floatText(cx, cy + L.U * 0.9, '+' + coins, '#ffd43b', 0.7, true); }
+  S.score += gain;
+  track('blocks', 1); track('height', lvl);
+  if (S.score > S.best) S.best = S.score;
+  spawnCur(); hud();
+}
+function finishRun() { hud(); P.save(); setTimeout(showOver, 550); }
+function hud() {
+  $('score').textContent = S.score; $('bestN').textContent = S.best; $('coinN').textContent = M.coins;
+  $('dot').style.display = claimable() || (bonusReady() && M.games > 0) ? 'block' : 'none';
+  $('waves').style.display = muted ? 'none' : ''; $('mute').style.opacity = muted ? 0.55 : 1;
+}
+
+/* ===================== Окна ===================== */
+let modalOpen = false;
+function openModal(html) { $('card').innerHTML = html; $('card').scrollTop = 0; $('modal').classList.remove('hidden'); modalOpen = true; P.gameplay(false); }
+function closeModal() {
+  $('modal').classList.add('hidden'); modalOpen = false;
+  if (S.over) setTimeout(showOver, 60); else P.gameplay(true);
+}
+function showOver() {
+  if (!S.over || modalOpen) return;
+  if (!S.counted) { // конец партии считаем один раз
+    S.counted = true; M.games++; Snd.over();
+    addCoins(Math.floor(S.level / 5));
+    track('games', 1); hud(); P.save();
+  }
+  const rec = S.score > 0 && S.score >= S.best;
+  openModal(`<h2>${t('over')}</h2><p>${t('score')}</p><div class="big">${S.level}</div><div class="rec">${rec ? t('record') : ''}</div>` +
+    `<div class="earn">${t('earned')}: +${S.run} ${COIN}</div>` +
+    (S.revived || S.level < 3 ? '' : `<button class="act ad" id="bRevive">${t('revive')}<small>${t('reviveSub')}</small></button>`) +
+    (S.doubled || !S.run ? '' : `<button class="act ad" id="bX2">${t('x2')}: +${S.run} ${COIN}<small>${t('x2Sub')}</small></button>`) +
+    `<button class="act main" id="bAgain">${t('again')}</button>`);
+  const rv = $('bRevive'), x2 = $('bX2');
+  if (rv) rv.onclick = () => P.rewarded(revive);
+  if (x2) x2.onclick = () => P.rewarded(() => { M.coins += S.run; S.run *= 2; S.doubled = true; Snd.coin(); hud(); P.save(); }, () => { modalOpen = false; showOver(); });
+  $('bAgain').onclick = () => P.interstitial(newGame);
+}
+function revive() { // верхний блок снова широкий, башня остаётся
+  const top = S.stack[S.stack.length - 1], w = Math.max(top.w, W0 * 0.7), mid = top.x + top.w / 2;
+  top.w = w; top.x = Math.max(0, Math.min(WORLD - w, mid - w / 2));
+  S.revived = true; S.over = false; S.counted = false; S.streak = 0; M.games = Math.max(0, M.games - 1);
+  rings.push({ x: top.x, w: top.w, level: S.level, t: 0 });
+  spawnCur(); hud(); P.save(); closeModal(); Snd.coin();
+}
+function newGame() {
+  const keep = { best: S.best, tut: S.tut };
+  S = fresh(keep.best); S.tut = keep.tut; debris.length = 0; camY = 0;
+  spawnCur(); hud(); P.save(); closeModal();
+  if (bonusReady()) setTimeout(showBonus, 250);
+}
+$('mute').onclick = () => { muted = !muted; Snd.init(); Snd.apply(); hud(); P.save(); };
+
+/* ---------- Магазин ---------- */
+function showShop() {
+  const item = (kind, id, price, inner) => {
+    const own = (kind === 'skin' ? M.skins : M.themes).includes(id), sel = (kind === 'skin' ? M.skin : M.theme) === id;
+    const pr = sel ? `<div class="pr own">${t('selected')}</div>` : own ? `<div class="pr own">${t('owned')}</div>` : `<div class="pr ${M.coins < price ? 'no' : ''}">${price} ${COIN}</div>`;
+    return `<div class="item ${sel ? 'sel' : ''}" data-kind="${kind}" data-id="${id}" data-price="${price}">${inner}<div class="nm">${t((kind === 'skin' ? 'sk_' : 'th_') + id)}</div>${pr}</div>`;
+  };
+  openModal(`<h2>${t('shop')}</h2><div class="bal">${M.coins} ${COIN}</div><h3>${t('cubes')}</h3><div class="grid">` +
+    SKINS.map(([id, price]) => item('skin', id, price, `<canvas width="128" height="128" data-skin="${id}"></canvas>`)).join('') +
+    `</div><h3>${t('bg')}</h3><div class="grid">` +
+    THEMES.map((th) => item('theme', th.id, th.price, `<div class="sw" style="background:radial-gradient(120% 90% at 50% 0%, ${th.c[0]}, ${th.c[1]} 55%, ${th.c[2]})"></div>`)).join('') +
+    `</div><button class="act" id="bClose">${t('close')}</button>`);
+  document.querySelectorAll('#card canvas').forEach((el) => {
+    const c = el.getContext('2d'), k = el.dataset.skin;
+    [[14, 100, 26], [24, 84, 27], [20, 60, 28], [34, 52, 29]].forEach(([x, w, i], r) => slab(c, k, x, 96 - r * 26, w, 26, hue(i * 3)));
+  });
+  document.querySelectorAll('#card .item').forEach((el) => { el.onclick = () => {
+    const { kind, id } = el.dataset, price = +el.dataset.price, list = kind === 'skin' ? M.skins : M.themes;
+    if (!list.includes(id)) { if (M.coins < price) return Snd.bad(); M.coins -= price; list.push(id); Snd.coin(); } else Snd.pick();
+    if (kind === 'skin') M.skin = id; else { M.theme = id; applyTheme(); }
+    const top = $('card').scrollTop; hud(); P.save(); showShop(); $('card').scrollTop = top;
+  }; });
+  $('bClose').onclick = closeModal;
+}
+$('shop').onclick = () => { if (modalOpen) return; Snd.init(); showShop(); };
+
+/* ---------- Задания и бонус ---------- */
+function showTasks() {
+  ensureDay();
+  openModal(`<h2>${t('tasks')}</h2>` + M.tasks.map((m, i) => {
+    const done = m.prog >= m.goal;
+    const right = m.claimed ? `<span class="rw">${t('done')}</span>` : done ? `<button data-i="${i}">${t('claim')} +${m.rw}</button>` : `<span class="rw">+${m.rw} ${COIN}</span>`;
+    return `<div class="task ${m.claimed ? 'done' : ''}"><div class="tx">${t('m_' + m.k, { n: m.goal })}<div class="bar"><i style="width:${(m.prog / m.goal) * 100}%"></i></div><div class="pg">${m.prog} / ${m.goal}</div></div>${right}</div>`;
+  }).join('') + (bonusReady() ? `<button class="act main" id="bBonus">${t('bonus')}</button>` : '') + `<button class="act" id="bClose">${t('close')}</button>`);
+  document.querySelectorAll('#card .task button').forEach((b) => { b.onclick = () => {
+    const m = M.tasks[+b.dataset.i]; if (m.claimed) return; m.claimed = true; M.coins += m.rw; Snd.coin(); hud(); P.save(); showTasks();
+  }; });
+  if ($('bBonus')) $('bBonus').onclick = showBonus;
+  $('bClose').onclick = closeModal;
+}
+$('tasks').onclick = () => { if (modalOpen) return; Snd.init(); showTasks(); };
+function showBonus() {
+  if (!bonusReady() || (modalOpen && !$('bBonus'))) return;
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  const streak = M.bonusDay === dayKey(y) ? (M.streak % BONUS.length) + 1 : 1, amount = BONUS[streak - 1];
+  const give = (k) => { M.coins += amount * k; M.bonusDay = dayKey(); M.streak = streak; Snd.coin(); hud(); P.save(); };
+  openModal(`<h2>${t('bonus')}</h2><p>${t('bonusP', { d: streak })}</p><div class="big" style="color:#ffd43b">+${amount}</div>` +
+    `<button class="act ad" id="bB2">${t('takeX2')}: +${amount * 2} ${COIN}<small>${t('takeX2Sub')}</small></button><button class="act main" id="bB1">${t('take')} +${amount} ${COIN}</button>`);
+  $('bB1').onclick = () => { give(1); closeModal(); };
+  $('bB2').onclick = () => P.rewarded(() => give(2), () => { if (bonusReady()) return; closeModal(); });
+}
+
+/* ===================== Управление ===================== */
+cv.addEventListener('pointerdown', (e) => { Snd.init(); Snd.apply(); if (e.clientY < L.hh) return; e.preventDefault(); place(); });
+document.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); Snd.init(); place(); }
+});
+['contextmenu', 'selectstart', 'dragstart', 'gesturestart'].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault()));
+document.addEventListener('touchmove', (e) => { if (!(e.target.closest && e.target.closest('#card'))) e.preventDefault(); }, { passive: false });
+
+/* ===================== Запуск ===================== */
+async function boot() {
+  layout();
+  S = fresh(); M = freshMeta();
+  await P.init();
+  const sv = await P.load();
+  if (sv && typeof sv === 'object') {
+    S.best = +sv.best || 0; S.tut = !!sv.tut;
+    M = { ...freshMeta(), ...(sv.meta || {}) }; muted = !!sv.muted;
+    if (!SKINS.some((x) => x[0] === M.skin)) M.skin = 'classic';
+  }
+  ensureDay(); applyTheme(); spawnCur();
+  $('hint').textContent = t('hint'); $('hint').style.opacity = S.tut ? 0 : 1;
+  hud();
+  requestAnimationFrame((ts) => { now = ts; requestAnimationFrame(frame); });
+  P.ready(); P.gameplay(true);
+  if (M.games > 0 && bonusReady()) setTimeout(showBonus, 500);
+}
+// для автотеста: dropAt(err) ставит блок со смещением err от идеала
+window.__dbg = { get S() { return S; }, get M() { return M; }, place, dropAt(err) { if (S.cur) { S.cur.x = S.stack[S.stack.length - 1].x + err; place(); } }, L, hud, showShop, showTasks, slab, hue };
+boot();
+})();
+</script>
+</body>
+</html>
