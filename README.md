@@ -3,7 +3,7 @@
 Делаю ботов для записи клиентов, мини-приложения внутри Telegram и игры, которые открываются прямо в браузере.
 
 **Сайт-портфолио, где всё можно попробовать:** https://t1gran-kraev.github.io/
-**Связаться:** [профиль на Freelancehunt](https://freelancehunt.com/freelancer/T1gran-Kraev.html)
+**Связаться:** [Telegram @T1granKraev](https://t.me/T1granKraev) · [GitHub](https://github.com/t1gran-kraev)
 
 ## Игры
 
